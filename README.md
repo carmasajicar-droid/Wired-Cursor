@@ -1,25 +1,19 @@
-# Wired Cursor 0.3.16 · Black Smoke
+# Wired Cursor 0.3.17 — Black Smoke
 
-[**⬇ Скачать Wired Cursor для Windows (ZIP)**](https://github.com/carmasajicar-droid/Wired-Cursor/releases/download/v0.3.16/WiredCursor-0.3.16.zip)
+[Windows (ZIP) — releases](https://github.com/carmasajicar-droid/Wired-Cursor/releases)
 
-Предварительная версия. Поверх рабочего стола за указателем движется мышка с кабелем или котёнок, который ловит лазерную точку.
+Portable Windows 10/11 desktop cursor utility with animated original cat skins. A laser pointer draws a subtle red beam and the kitten plays with the dot. In 0.3.17 the beam appears in irregular patches separated by transparent gaps; the pointer body stays in the work area, and the smoke trail is reduced.
 
-## Запуск и выход
+## Run and exit
 
-1. Закройте предыдущую версию. Распакуйте ZIP и запустите WiredCursor.exe. Для Windows 10/11 с .NET Framework 4.x. Сборка без цифровой подписи. Установка и права администратора не нужны.
-2. Левый щелчок по значку мышки в трее ставит анимацию на паузу и возобновляет её. Ищите значок также под стрелкой скрытых значков.
-3. Правый щелчок открывает настройки и команду выхода. Для быстрого выхода нажмите **Ctrl+Alt+Shift+Q**. Если сочетание занято, используйте **Ctrl+Alt+Shift+X**. Действующее сочетание видно в трее. Если оба заняты, программа закрывается при запуске.
+1. Extract the Windows ZIP and run `WiredCursor.exe`. Requires .NET Framework 4.x; no administrator rights or installation required.
+2. Use the tray icon to select a skin, size, edge and other settings. Black Smoke is a black silhouette with yellow eyes; left/right click, middle click and scrolling have distinct reactions.
+3. Right-click the tray icon to exit or use **Ctrl+Alt+Shift+Q**. **Ctrl+Alt+Shift+X** is the emergency cursor restore shortcut.
 
-## Что можно настроить
+The overlay is intended to leave normal Windows input available. In some contexts the system cursor can still be visible. Multi-monitor and DPI positioning have been checked in isolated scenarios; full live desktop coverage remains to be verified. This is a preliminary release.
 
-Выберите Black Smoke, Ink Cat, Smoke Spirit, Smoke Cat, Biscuit или Laser Cat. В меню доступны край крепления, размер и прозрачность. У Black Smoke непрозрачность фиксирована на 100 %. В лазерных режимах котёнок реагирует на кнопки мыши и прокрутку. В 0.3.16 указка учитывает рабочую область и масштаб основного дисплея.
+## Build from source
 
-## Ограничения
+Run `./build.ps1` in Windows PowerShell with .NET Framework 4.x. The executable is built in `bin`.
 
-Системная стрелка остаётся видимой и может закрывать часть точки. Котёнок не всегда дотягивается до далёкой цели. Автономно проверены 19 488 положений указки. Работа на живом рабочем столе и автоматическое скрытие панели задач в этой версии ещё не проверены. Всплывающая панель может перекрывать указку.
-
-## Сборка из исходников
-
-В Windows PowerShell из корня репозитория запустите .\build.ps1. Нужен компилятор .NET Framework 4.x. Результат появится в папке bin.
-
-Лицензия проекта пока не выбрана.
+Source license has not yet been specified.

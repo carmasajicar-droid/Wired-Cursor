@@ -80,40 +80,20 @@ internal sealed partial class Cat
         Oval(g,0x231e21,-5,-3.8f,5,7.6f);
         Light(g,2.1f,spot.Tint,.9f,.74f);
     }
-    static void Beam(Graphics g,Cable cable,Motion m) {
+    static void Beam(Graphics g,Cable cable,Motion m,DustStrip dust) {
         float s=cable.BarrelScale;
         var nozzle=cable.Nozzle;
         float dx=m.Tip.X-nozzle.X,dy=m.Tip.Y-nozzle.Y;
         float length=Length(dx,dy);
         if(length<.01f)return;
-        float ux=dx/length,uy=dy/length;
+
         var pose=g.Save();
         g.TranslateTransform(nozzle.X,nozzle.Y);
         g.RotateTransform((float)(Math.Atan2(dy,dx)*180/Math.PI));
         g.ScaleTransform(s,s);
         Barrel(g,m.Spot);
         float span=length/s;
-        if(span>.05f) {
-            var tint=m.Spot.Tint;
-            float wave=.5f+.5f*(float)Math.Sin(m.Cat.SmokeTime*1.38+ux*2.7+uy);
-            float peak=.22f+.56f*wave;
-            float gain=.86f+.14f*m.Spot.Power;
-            float width=Math.Max(.85f,.95f/s);
-            // A continuous low-intensity shaft with a drifting specular lobe.
-            using(var axis=new LinearGradientBrush(new PointF(-.5f,0),new PointF(span+.5f,0),tint,tint))
-            using(var air=new Pen(Color.FromArgb(4,tint),width*5.2f))
-            using(var halo=new Pen(Color.FromArgb((int)(7+3*m.Spot.Glow),tint),width*2.35f)) {
-                int glint=(int)(gain*(68+12*m.Scatter+9*wave));
-                axis.InterpolationColors=new ColorBlend {
-                    Positions=new[]{0f,.056f,peak-.14f,peak,peak+.14f,.95f,1f},
-                    Colors=Array.ConvertAll(new[]{104,62,43,glint,44,55,92},
-                        delegate(int alpha){return Color.FromArgb(alpha,tint);})
-                };
-                g.DrawLine(air,0,0,span,0);
-                g.DrawLine(halo,0,0,span,0);
-                using(var ray=new Pen(axis,width))g.DrawLine(ray,0,0,span,0);
-            }
-        }
+        if(span>.05f)dust.Draw(g,cable,m,span);
         g.Restore(pose);
     }
     // Side view. Feet land in diagonal pairs. The hock folds back under
@@ -393,10 +373,10 @@ internal sealed partial class Cat
         }
         g.Restore(state);
     }
-    internal void Draw(Graphics g,Motion m,Cable cable,SmokeArt smoke=null) {
+    internal void Draw(Graphics g,Motion m,Cable cable,DustStrip dust,SmokeArt smoke=null) {
         float s=m.Scale;
         ink=m.Ink || m.Black;gold=m.Black;
-        Beam(g,cable,m);
+        Beam(g,cable,m,dust);
         float catScale=s*m.CatFactor;
         if(smoke==null) Pose(g,Position.X,Position.Y,catScale,true);
         else smoke.Draw(g,this,catScale);
@@ -406,6 +386,7 @@ internal sealed partial class Cat
         Light(g,m.Spot.Diameter*.5f,m.Spot.Tint,m.Spot.Power,m.Spot.Glow);
     }
 }
+
 
 
 

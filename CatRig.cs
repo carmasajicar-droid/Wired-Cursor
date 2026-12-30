@@ -30,11 +30,14 @@ internal sealed partial class Cat
         x+=velocity*dt;
     }
     // The settled rig only needs a slow breathing clock; keep feet fixed.
+    internal double AirTime;
     internal void Breathe(float elapsed) {
+        AirTime+=Math.Min(.25f,elapsed);
         SmokeTime+=Math.Min(.25f,elapsed)*.32;
         breath=(breath+Math.Min(.25f,elapsed)*2.35f)%6.2831853f;
     }
     internal bool Step(Motion m,Desktop desktop,float dt) {
+        AirTime+=dt;
         int count=Math.Max(1,(int)Math.Ceiling(dt*120));
         for(int i=0;i<count;i++) Integrate(m,desktop,dt/count);
         // Subpixel spring residue must not keep the full-rate loop awake.
@@ -236,6 +239,7 @@ internal sealed partial class Cat
         return new PointF(feet[i].X,feet[i].Y-lift);
     }
 }
+
 
 
 

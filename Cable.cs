@@ -18,40 +18,32 @@ internal sealed class Cable
         Rectangle area=desk.Work[0];
         scale=Math.Min(m.MountScale>0?m.MountScale:desk.ScaleAt(0,88),
             Math.Min(area.Width,area.Height)/280f);
-        float nx=Dock==Edge.Left?1:Dock==Edge.Right?-1:0;
-        float ny=Dock==Edge.Top?1:Dock==Edge.Bottom?-1:0;
-        float tx=-ny,ty=nx;
-        float margin=20*scale;
-        float px=Math.Max(area.Left+margin,Math.Min(area.Right-margin,Anchor.X));
-        float py=Math.Max(area.Top+margin,Math.Min(area.Bottom-margin,Anchor.Y));
-        float length=72*scale;
-        if(tx!=0)px=Math.Max(area.Left+margin+length,Math.Min(area.Right-margin-length,px));
-        if(ty!=0)py=Math.Max(area.Top+margin+length,Math.Min(area.Bottom-margin-length,py));
-        float along=(m.Tip.X-px)*tx+(m.Tip.Y-py)*ty;
-        float depth=(m.Tip.X-px)*nx+(m.Tip.Y-py)*ny;
-        float blend=Math.Max(0,Math.Min(1,.5f+depth/(12*scale)));
-        float reach=length*blend*blend*(3-2*blend);
-        float clear=reach+Math.Min(23*scale,Math.Max(14*scale,16*s));
-        // For a tip directly over the mounting point, slide the rear cap
-        // along the bezel instead of clipping the barrel or covering a click.
-        if(Math.Abs(depth)<clear) {
-            float need=(float)Math.Sqrt(clear*clear-depth*depth);
-            if(Math.Abs(along)<need) {
-                float sign=along<0?-1:1;
-                float shift=along-sign*need;
-                float safeX=margin+Math.Abs(tx)*(length-reach),safeY=margin+Math.Abs(ty)*(length-reach);
-                if(px+tx*shift<area.Left+safeX-.1f || px+tx*shift>area.Right-safeX+.1f ||
-                   py+ty*shift<area.Top+safeY-.1f || py+ty*shift>area.Bottom-safeY+.1f)
-                    shift=along+sign*need;
-                px+=tx*shift;py+=ty*shift;
-            }
-        }
+        // Pivot on the centre of the barrel. Its swept radius fits in
+        // the work area even for a target beyond the primary display.
+        float half=36*scale,margin=half+12*scale;
+        float px=Bound(Anchor.X,area.Left+margin,area.Right-margin);
+        float py=Bound(Anchor.Y,area.Top+margin,area.Bottom-margin);
         float dx=m.Tip.X-px,dy=m.Tip.Y-py;
-        float distance=Math.Max(.001f,(float)Math.Sqrt(dx*dx+dy*dy));
-        float ux=dx/distance,uy=dy/distance;
-
-        nozzle=new PointF(px+ux*reach,py+uy*reach);
-        rear=new PointF(nozzle.X-ux*length,nozzle.Y-uy*length);
+        float distance=(float)Math.Sqrt(dx*dx+dy*dy);
+        float clear=half+Math.Min(21*scale,Math.Max(12*scale,14*s));
+        if(distance<clear) {
+            // Only yield locally if the spot would land on the barrel.
+            bool vertical=Dock==Edge.Left || Dock==Edge.Right;
+            float normal=vertical?dx:dy;
+            float tangent=vertical?dy:dx;
+            float need=(float)Math.Sqrt(Math.Max(0,clear*clear-normal*normal));
+            float low=(vertical?area.Top:area.Left)+margin;
+            float high=(vertical?area.Bottom:area.Right)-margin;
+            float tip=vertical?m.Tip.Y:m.Tip.X;
+            float pivot=tip-(tangent<0?-need:need);
+            if(pivot<low || pivot>high)pivot=tip+(tangent<0?-need:need);
+            if(vertical)py=pivot;else px=pivot;
+            dx=m.Tip.X-px;dy=m.Tip.Y-py;
+            distance=(float)Math.Sqrt(dx*dx+dy*dy);
+        }
+        float x=dx*half/distance,y=dy*half/distance;
+        nozzle=new PointF(px+x,py+y);
+        rear=new PointF(px-x,py-y);
     }
     public Cable(Motion m, Size size, Edge edge=Edge.Bottom):this(m,new Desktop(size),edge) {}
     public Cable(Motion m, Desktop desktop, Edge edge=Edge.Bottom) {
@@ -191,6 +183,7 @@ internal sealed class Cable
         g.Restore(state);
     }
 }
+
 
 
 

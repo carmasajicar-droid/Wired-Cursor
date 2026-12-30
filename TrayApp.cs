@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Reflection;
 using System.Threading;
@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Wired Cursor")]
 [assembly: AssemblyDescription("Wired Cursor · Biscuit + Laser Cat + Smoke Cat + Smoke Spirit + Ink Cat + Black Smoke")]
-[assembly: AssemblyVersion("0.3.16.0")]
+[assembly: AssemblyVersion("0.3.17.0")]
 
 internal sealed class TrayApp : ApplicationContext
 {
@@ -19,7 +19,7 @@ internal sealed class TrayApp : ApplicationContext
     public TrayApp() {window=new Overlay(settings,ExitThread);}
     public void Start() {
         window.Start();
-        menu.Items.Add(new ToolStripMenuItem("Wired Cursor   ·   0.3.16"){Enabled=false});
+        menu.Items.Add(new ToolStripMenuItem("Wired Cursor   ·   0.3.17"){Enabled=false});
         pause.Click+=delegate {Toggle();};
         menu.Items.Add(pause);
         menu.Items.Add(new ToolStripSeparator());
@@ -94,6 +94,7 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 }
+
 
 
 

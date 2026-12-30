@@ -216,6 +216,24 @@ static class Studio {
         float vx=m.Tip.X-cable.Nozzle.X,vy=m.Tip.Y-cable.Nozzle.Y;
         return dx*vx+dy*vy>0 && Math.Abs(dx*vy-dy*vx)<1;
     }
+    // Inspect the final 1:1 composite, excluding the kitten and nozzle.
+    static int[] Observe(Bitmap frame,Color bg,Motion m,Cable cable) {
+        float dx=cable.Nozzle.X-m.Tip.X,dy=cable.Nozzle.Y-m.Tip.Y;
+        int n=(int)Math.Sqrt(dx*dx+dy*dy),clear=0,lit=0,clouds=0,voids=0;
+        int gap=0,bright=0;
+        for(int i=140;i<n-24;i+=3) {
+            int x=300+m.Tip.X+(int)Math.Round(dx*i/n);
+            int y=m.Tip.Y+(int)Math.Round(dy*i/n);
+            int delta=0;
+            for(int j=-4;j<=4;j++) {
+                Color p=frame.GetPixel(x,y+j);
+                delta=Math.Max(delta,Math.Max(Math.Abs(p.R-bg.R),Math.Abs(p.G-bg.G)));
+            }
+            if(delta==0) {clear++;if(++gap==8)voids++;}else gap=0;
+            if(delta>=12) {lit++;if(++bright==6)clouds++;}else bright=0;
+        }
+        return new[]{clear,lit,voids,clouds};
+    }
     internal static int Optics() {
         string dir="Optics-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
         Directory.CreateDirectory(dir);
@@ -249,6 +267,7 @@ static class Studio {
             log.WriteLine("PASS {0} barrel bounds and axis checks",samples);
             var desk=new Desktop(screens,new[]{1f,1.25f},new[]{new Rectangle(0,0,1920,1032),screens[1]});
             var m=new Motion();
+            int[] mixed={0,0};
             for(int i=0;i<270;i++) {
                 double phase=i*Math.PI/67.5;
                 Point tip=new Point((int)(135*Math.Sin(phase)),(int)(895+45*Math.Cos(phase)));
@@ -273,11 +292,18 @@ static class Studio {
                 using(var brush=new SolidBrush(Color.FromArgb(35,fg)))g.FillRectangle(brush,0,774,1920,1);
                 using(var brush=new SolidBrush(Color.FromArgb(26,fg)))g.FillRectangle(brush,0,1032,1920,48);
                 Label(g,"1:1",18,36,793,fg);
+                g.Flush();
+                var result=Observe(frame,bg,m,cable);
+                if(result[2]>=1 && result[3]>=2)mixed[i/135]++;
+                if(i%15==0) log.WriteLine("Frame {0} clear={1} lit={2} gaps={3} pockets={4}",i,result[0],result[1],result[2],result[3]);
                 Label(g,"Панель задач   ·   48 px",15,36,1046,fg);
                 frame.Save(Path.Combine(dir,"f"+i.ToString("000")+".png"),ImageFormat.Png);
             }
+            log.WriteLine("Concurrent gaps + multiple lit pockets, white={0}/135 dark={1}/135",mixed[0],mixed[1]);
+            if(mixed[0]<90 || mixed[1]<90)return 22;
             log.WriteLine("270 frames. Both screens. 100% and 125%. White and dark.");
         }
         return 0;
     }
 }
+

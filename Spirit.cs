@@ -65,10 +65,10 @@ internal sealed partial class SmokeArt
     void Condense(Cat cat,float dt) {
         var v=vapor;
         float t=(float)(v.time%128),e=v.energy;
-        float decay=(float)Math.Exp(-dt*(7.6f-1.6f*e));
-        float bend=(4.4f+3.6f*e)*(1-.58f*cat.Rest);
+        float decay=(float)Math.Exp(-dt*(13-1.6f*e));
+        float bend=(2.6f+3.4f*e)*(1-.8f*cat.Rest);
         float replenish=1-(float)Math.Exp(-dt*22);
-        float driftX=dt*v.windX*132,driftY=dt*(v.windY*116+22);
+        float driftX=dt*v.windX*61,driftY=dt*(v.windY*56+22);
         int left=W,right=0,top=H,bottom=0;
         Array.Clear(output,0,output.Length);
         Array.Clear(v.next,0,v.next.Length);
@@ -90,21 +90,19 @@ internal sealed partial class SmokeArt
             float oy=y+driftY+dt*43*(b-.48f*roll);
             // Spread the advected gas across the flow before replenishing
             // it, so individual past poses cannot print into the trail.
-            float spread=2.7f+2.9f*e;
+            float spread=1.6f+2.6f*e;
             float old=(Sample(v.previous,ox,oy)*2+
                 Sample(v.previous,ox-spread,oy)+Sample(v.previous,ox+spread,oy)+
                 Sample(v.previous,ox,oy-spread)+Sample(v.previous,ox,oy+spread))*(decay/6);
             float core=v.emitter[i];
-            float ex=x+bend*(a+.44f*roll),ey=y+bend*(b-.38f*roll);
-            float edge=(Sample(v.emitter,ex,ey)*2+Sample(v.emitter,ex+3,ey)+
-                Sample(v.emitter,ex-3,ey)+Sample(v.emitter,ex,ey+3)+Sample(v.emitter,ex,ey-3))/6;
+            float edge=Sample(v.emitter,x+bend*(a+.44f*roll),y+bend*(b-.38f*roll));
             float fresh=Math.Max(core,edge*.83f);
             float density=old+(1-old)*fresh*replenish;
             v.next[i]=density<.025f?0:density;
             // Continuous edge coverage. A dilute plume can detach, but
             // never removes a pixel of the head, feet, tail or torso.
-            float rim=edge*(.17f+.045f*roll);
-            float veil=old*(.17f+.24f*e)*(.83f+.17f*roll);
+            float rim=Sat((edge-.18f)*1.24f)*(.135f+.038f*roll);
+            float veil=old*old*(.025f+.16f*e)*(.81f+.19f*roll);
             float coverage=Math.Max(core,1-(1-rim)*(1-veil));
             output[i]=((int)(coverage*255+.5f)<<24) | (source[i]&0xffffff);
         }
