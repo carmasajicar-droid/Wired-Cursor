@@ -1,8 +1,16 @@
-﻿# Wired Cursor 0.3.26 beta
+# Wired Cursor 0.3.26 beta
 
 [Windows ZIP and releases](https://github.com/carmasajicar-droid/Wired-Cursor/releases)
 
 Portable Windows 10/11 desktop cursor companion. Black Smoke, Ink Cat and Smoke Spirit follow a laser dot. Plush Fox, Fire Fox (Gold, Coal, Gas) and Pixel Fire Fox follow a toy paw without a laser. This beta adds fox-specific trot, gallop, directional jumps and foot-contact trails.
+
+## Preview
+
+Actual renderer output from the 0.3.26 beta, shown on a synthetic desktop. Enlarged detail views illustrate the cursor effects; they are not the default cursor size.
+
+![Animated preview of Wired-Cursor](docs/media/demo.gif)
+
+![Screenshot gallery of Wired-Cursor](docs/media/gallery.png)
 
 ## Run and exit
 
