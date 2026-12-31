@@ -44,21 +44,32 @@ internal sealed partial class SmokeArt
             v.windY+=rate*(dy/Math.Max(1,length)*speed-v.windY);
             v.last=cat.Position;v.owner=cat;v.time=cat.SmokeTime;
             mask.Clear(Color.Transparent);
+            cat.flameFace=Fire>0;
+            cat.eyeCount=0;cat.muzzle=PointF.Empty;
             cat.Pose(mask,X,Y,2/Cat.SmokeScale,false);
+            cat.flameFace=false;
             mask.Flush(FlushIntention.Sync);
             var bits=tile.LockBits(new Rectangle(0,0,W,H),ImageLockMode.ReadWrite,tile.PixelFormat);
             try {
                 Marshal.Copy(bits.Scan0,source,0,source.Length);
-                if(Black) Condense(cat,dt); else Evolve(cat,dt);
+                if(Fire!=0) Burn(cat); else if(Black) Condense(cat,dt); else Evolve(cat,dt);
 
                 Marshal.Copy(output,0,bits.Scan0,output.Length);
             } finally {tile.UnlockBits(bits);}
+            if(Fire>0 && Fire!=4)PaintFace(cat);
             var swap=v.previous;v.previous=v.next;v.next=swap;
         }
         var filter=g.InterpolationMode;
-        if(Black) g.InterpolationMode=InterpolationMode.Bilinear;
+        if(Fire==4){
+            var state=g.Save();
+            g.InterpolationMode=InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
+            g.DrawImage(sprite,(float)Math.Round(cat.Position.X-(X-2)*k),(float)Math.Round(cat.Position.Y-Y*k),PW*Cell*k,PH*Cell*k);
+            g.Restore(state);return;
+        }
+        if(Black || Fire>0) g.InterpolationMode=InterpolationMode.Bilinear;
         g.DrawImage(tile,cat.Position.X-X*k,cat.Position.Y-Y*k,W*k,H*k);
-        if(Black) g.InterpolationMode=filter;
+        if(Black || Fire>0) g.InterpolationMode=filter;
     }
     // Transport the outer veil independently. The animated anatomical
     // emitter is always the opaque lower bound, even during a hard turn.
@@ -140,7 +151,7 @@ internal sealed partial class SmokeArt
             float density=old+born*mix*(1-old);
             float fade=Sat(Math.Min(Math.Min(x,W-1-x),Math.Min(y,H-1-y))/18f);
             v.next[i]=density*fade;
-            float opacity=Sat((density*.8f+core*.34f)*(.93f+.20f*billow+.15f*ridge))*fade;
+            float opacity=Sat((density*1.12f)*(.93f+.20f*billow+.15f*ridge))*fade;
             float rim=Sat(1-(Alpha(i-3)+Alpha(i+3)+Alpha(i-3*W)+Alpha(i+3*W))/1020f);
             int tone=(int)(17+48*ridge+18*a+51*rim+33*(1-density));
             tone=Math.Max(13,Math.Min(170,tone));
@@ -150,12 +161,4 @@ internal sealed partial class SmokeArt
         }
     }
 }
-
-
-
-
-
-
-
-
 

@@ -48,6 +48,7 @@ internal sealed class Cable
     public Cable(Motion m, Size size, Edge edge=Edge.Bottom):this(m,new Desktop(size),edge) {}
     public Cable(Motion m, Desktop desktop, Edge edge=Edge.Bottom) {
         Dock=edge;s=m.Scale;
+        if(m.Fox!=null){Points=new PointF[0];return;}
         Rectangle primary=desktop.Primary;
         double angle=m.Tilt*Math.PI/180;
         float sin=(float)Math.Sin(angle),cos=(float)Math.Cos(angle);
@@ -137,11 +138,20 @@ internal sealed class Cable
     }
     public Rectangle Bounds(Motion m,Size area) {return Bounds(m,new Rectangle(Point.Empty,area));}
     public Rectangle Bounds(Motion m,Rectangle area) {
+        if(m.Fox!=null) {
+            float k=m.Scale*m.CatFactor;
+            var p=m.Cat.Position;
+            float l=Math.Min(m.Tip.X-36*m.Scale,p.X-66*k),r=Math.Max(m.Tip.X+36*m.Scale,p.X+66*k);
+            float t=Math.Min(m.Tip.Y-36*m.Scale,p.Y-98*k),b=Math.Max(m.Tip.Y+36*m.Scale,p.Y+52*k);
+            m.Fox.Expand(ref l,ref r,ref t,ref b);
+            return Rectangle.Intersect(area,Rectangle.FromLTRB((int)Math.Floor(l),(int)Math.Floor(t),(int)Math.Ceiling(r),(int)Math.Ceiling(b)));
+        }
+        
         float left=Math.Min(m.Centre.X-s*65,m.Tip.X-s*13);
         float right=Math.Max(m.Centre.X+s*65,m.Tip.X+s*13);
         float top=Math.Min(m.Centre.Y-s*70,m.Tip.Y-s*13);
         float bottom=Math.Max(m.Centre.Y+s*74,m.Tip.Y+s*13);
-        foreach(PointF p in Points) {
+        if(m.Cat==null)foreach(PointF p in Points) {
             left=Math.Min(left,p.X-16*s);right=Math.Max(right,p.X+16*s);
             top=Math.Min(top,p.Y-16*s);bottom=Math.Max(bottom,p.Y+16*s);
         }
@@ -157,6 +167,7 @@ internal sealed class Cable
             left=Math.Min(left,m.Tip.X-23*s);right=Math.Max(right,m.Tip.X+23*s);
             top=Math.Min(top,m.Tip.Y-23*s);bottom=Math.Max(bottom,m.Tip.Y+23*s);
         }
+        if(m.Ink)m.InkTrail.Expand(ref left,ref right,ref top,ref bottom);
         return Rectangle.Intersect(area,Rectangle.FromLTRB((int)Math.Floor(left),(int)Math.Floor(top),
             (int)Math.Ceiling(right),(int)Math.Ceiling(bottom)));
     }
@@ -183,13 +194,3 @@ internal sealed class Cable
         g.Restore(state);
     }
 }
-
-
-
-
-
-
-
-
-
-

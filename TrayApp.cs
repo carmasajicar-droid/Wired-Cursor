@@ -1,12 +1,12 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Wired Cursor")]
-[assembly: AssemblyDescription("Wired Cursor · Biscuit + Laser Cat + Smoke Cat + Smoke Spirit + Ink Cat + Black Smoke")]
-[assembly: AssemblyVersion("0.3.17.0")]
+[assembly: AssemblyDescription("Wired Cursor · Black Smoke · Ink Cat · Smoke Spirit · FOX · FIRE FOX")]
+[assembly: AssemblyVersion("0.3.26.0")]
 
 internal sealed class TrayApp : ApplicationContext
 {
@@ -18,25 +18,29 @@ internal sealed class TrayApp : ApplicationContext
     readonly Overlay window;
     public TrayApp() {window=new Overlay(settings,ExitThread);}
     public void Start() {
+        string prefs=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"WiredCursor.pet");
+        settings.Preferences(prefs,false);
         window.Start();
-        menu.Items.Add(new ToolStripMenuItem("Wired Cursor   ·   0.3.17"){Enabled=false});
+        menu.Items.Add(new ToolStripMenuItem("Wired Cursor   ·   0.3.26"){Enabled=false});
         pause.Click+=delegate {Toggle();};
         menu.Items.Add(pause);
         menu.Items.Add(new ToolStripSeparator());
         var opacity=settings.Options("Непрозрачность",new[]{50,70,85,100},false,window.RefreshOptions);
-        opacity.Enabled=false;opacity.Text="Непрозрачность · 100 %";
+        opacity.Enabled=!settings.Solid;if(settings.Solid)opacity.Text="Непрозрачность · 100 %";
         string path=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"WiredCursor.laser");
         settings.Spot.Load(path);
         var spot=settings.Spot.Menu(path,window.RefreshOptions);
-        var catSizes=settings.CatSizes(window.RefreshOptions);
+        var catSizes=settings.CatSizes(delegate {settings.Preferences(prefs,true);window.RefreshOptions();});
+        spot.Enabled=settings.Laser;catSizes.Enabled=settings.Laser || settings.Fox;
         menu.Items.Add(settings.Skins(delegate {
-            spot.Enabled=catSizes.Enabled=settings.Laser;
+            settings.Preferences(prefs,true);spot.Enabled=settings.Laser;catSizes.Enabled=settings.Laser || settings.Fox;
             opacity.Enabled=!settings.Solid;
             opacity.Text=settings.Solid?"Непрозрачность · 100 %":"Непрозрачность";
             window.RefreshOptions();
         }));
         menu.Items.Add(catSizes);menu.Items.Add(spot);
         menu.Items.Add(settings.EdgeOptions(window.RefreshOptions));
+        menu.Items.Add("Диагностика",null,delegate {window.Report();});
         menu.Items.Add(settings.Options("Общий размер",new[]{70,88,100,115},true,window.RefreshOptions));
         menu.Items.Add(opacity);
         menu.Items.Add(new ToolStripSeparator());
@@ -68,7 +72,12 @@ internal sealed class TrayApp : ApplicationContext
     }
     [STAThread]
     static int Main(string[] args) {
+        AppDomain.CurrentDomain.UnhandledException+=delegate(object src,UnhandledExceptionEventArgs err){if(err.ExceptionObject is Exception)Metrics.Error((Exception)err.ExceptionObject);};
         if(args.Length!=0) {
+            if(args.Length==1 && args[0]=="--gaits")try{return Showcase.Gaits();}catch(Exception e){Metrics.Error(e);return 80;}
+            if(args.Length==1 && args[0]=="--flames")try{return Showcase.Flames();}catch(Exception e){Metrics.Error(e);return 34;}
+            if(args.Length==1 && args[0]=="--showcase")try{return Showcase.Run();}catch(Exception e){Metrics.Error(e);return 33;}
+            if(args.Length==1 && (args[0]=="--pets" || args[0]=="--angles" || args[0]=="--fox" || args[0]=="--vixen")) {try{return Studio.Pets(args[0]=="--angles",args[0]=="--fox",args[0]=="--vixen");}catch{return 3;}}
             if(args.Length==1 && args[0]=="--optics") {try{return Studio.Optics();}catch{return 3;}}
             if(args.Length==1 && args[0]=="--gestures") {try{return Studio.Gestures();}catch{return 3;}}
             if(args.Length!=1 || args[0]!="--preview") return 2;
@@ -82,43 +91,16 @@ internal sealed class TrayApp : ApplicationContext
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             try {
                 using(var app=new TrayApp()) {
-                    Application.ThreadException+=delegate {Environment.ExitCode=1;app.ExitThread();};
+                    Application.ThreadException+=delegate(object sender,ThreadExceptionEventArgs err) {Metrics.Error(err.Exception);Environment.ExitCode=1;app.ExitThread();};
                     app.Start();
                     Application.Run(app);
                 }
             } catch(Exception e) {
-                MessageBox.Show("Запуск остановлен.\n"+e.Message,"Wired Cursor",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                Metrics.Error(e);MessageBox.Show("Запуск остановлен.\n"+e.Message,"Wired Cursor",MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 return 1;
             }
             return Environment.ExitCode;
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 

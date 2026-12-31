@@ -1,19 +1,17 @@
-# Wired Cursor 0.3.17 — Black Smoke
+﻿# Wired Cursor 0.3.26 beta
 
-[Windows (ZIP) — releases](https://github.com/carmasajicar-droid/Wired-Cursor/releases)
+[Windows ZIP and releases](https://github.com/carmasajicar-droid/Wired-Cursor/releases)
 
-Portable Windows 10/11 desktop cursor utility with animated original cat skins. A laser pointer draws a subtle red beam and the kitten plays with the dot. In 0.3.17 the beam appears in irregular patches separated by transparent gaps; the pointer body stays in the work area, and the smoke trail is reduced.
+Portable Windows 10/11 desktop cursor companion. Black Smoke, Ink Cat and Smoke Spirit follow a laser dot. Plush Fox, Fire Fox (Gold, Coal, Gas) and Pixel Fire Fox follow a toy paw without a laser. This beta adds fox-specific trot, gallop, directional jumps and foot-contact trails.
 
 ## Run and exit
 
-1. Extract the Windows ZIP and run `WiredCursor.exe`. Requires .NET Framework 4.x; no administrator rights or installation required.
-2. Use the tray icon to select a skin, size, edge and other settings. Black Smoke is a black silhouette with yellow eyes; left/right click, middle click and scrolling have distinct reactions.
-3. Right-click the tray icon to exit or use **Ctrl+Alt+Shift+Q**. **Ctrl+Alt+Shift+X** is the emergency cursor restore shortcut.
+Extract the ZIP and run `WiredCursor.exe`. Requires .NET Framework 4.x; no installation or administrator rights required. Select skin, size and diagnostics in the tray. Left-click tray icon toggles pause. Right-click tray icon to exit; emergency shortcuts are Ctrl+Alt+Shift+Q and Ctrl+Alt+Shift+X. Normal input remains available; the ordinary Windows cursor may remain visible.
 
-The overlay is intended to leave normal Windows input available. In some contexts the system cursor can still be visible. Multi-monitor and DPI positioning have been checked in isolated scenarios; full live desktop coverage remains to be verified. This is a preliminary release.
+## Build
 
-## Build from source
+Run `./build.ps1` in Windows PowerShell; the executable will be built in `bin`.
 
-Run `./build.ps1` in Windows PowerShell with .NET Framework 4.x. The executable is built in `bin`.
+## Beta limitations
 
-Source license has not yet been specified.
+Autonomous animation checks passed. Live mixed-refresh performance, occasional visual stretching during movement, and cursor visibility have not been fully verified. This is a preliminary release, not a stable build. Source license has not yet been specified.

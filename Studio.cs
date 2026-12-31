@@ -305,5 +305,107 @@ static class Studio {
         }
         return 0;
     }
+    static Point Trail(int i) {
+        int[] f={0,65,86,111,125,133,164,173,205,216,224,232,240,248,256,264,315,346,363,383,405,429,462,485,509,554,570};
+        int[] x={-121,4,183,-130,-130,-119,-119,-105,-105,-105,55,-110,55,-110,55,96,96,40,-112,116,132,-80,-66,100,132,132,132};
+        int[] y={39,39,39,39,39,-68,-68,65,65,65,65,65,65,65,65,65,65,22,44,12,-36,-20,42,19,-34,-34,-34};
+        int j=1;while(f[j]<i)j++;
+        double q=.5-.5*Math.Cos(Math.PI*(i-f[j-1])/(f[j]-f[j-1]));
+        return new Point(960+(int)Math.Round(x[j-1]*(1-q)+x[j]*q),900+(int)Math.Round(y[j-1]*(1-q)+y[j]*q));
+    }
+    internal static int Pets(bool angles,bool foxDemo,bool portrait) {
+        string dir=portrait?"Vixen-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"):(angles?"Angles-":foxDemo?"Fox-":"Pets-")+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
+        Directory.CreateDirectory(dir);
+        var desk=new Desktop(new Size(1920,1080));
+        var settings=new Settings();
+        var m=new Motion();
+        var cream=Color.FromArgb(248,246,238);var night=Color.FromArgb(49,62,81);
+        int walk=0,run=0,up=0,down=0,hunt=0,attack=0,pounces=0,prints=0;
+        using(var render=new Renderer())
+        using(var frame=new Bitmap(1920,1080))
+        using(var g=Graphics.FromImage(frame))
+        using(var log=new StreamWriter(Path.Combine(dir,"study.txt"))) {
+            int leftViews=0,rightViews=0,gestures=0;
+            if(foxDemo || portrait)settings.SelectSkin(5);
+            int bows=0,sleep=0;
+            for(int i=0;i<(portrait?285:angles?180:foxDemo?690:570);i++) {
+                if(i==346 || i==(foxDemo?675:555)) {
+                    settings.SelectSkin(i==346?5:0);
+                    string file=Path.Combine(dir,"sample.pet");
+                    settings.Preferences(file,true);
+                    var copy=new Settings();copy.Preferences(file,false);
+                    if(copy.SkinId!=settings.SkinId)return 25;
+                }
+                Point tip=Trail(Math.Min(i,570));
+                if(portrait)tip=new Point(1090-(int)Math.Min(260,i*4.5)+Math.Max(0,Math.Min(230,(i-192)*6)),930);
+                if(foxDemo && i>=632)tip.X-=Math.Min(182,(i-632)*7);
+                if(angles) {
+                    if(i==90)m=new Motion();
+                    int sign=i<90?-1:1;
+                    double t=Math.Min(1,Math.Max(0,(i%90-12)/19.0));
+                    tip=new Point(960+sign*(int)(98*t-49),842+(int)(130*t));
+                }
+                for(int j=0;j<2;j++) {
+                    m.Busy=(foxDemo && i>=490 && i<540) || (portrait && i>=242 && i<276);
+                    m.Step(desk,0,.88f,tip,i==391 || i==392,i==463 || i==464,
+                        portrait && i==71?-120:foxDemo && i==345?120:foxDemo && i==371?-120:0,1f/60,foxDemo && i==312);
+                    m.Skin(settings,desk,1f/60);
+                }
+                var cable=new Cable(m,desk);
+                string title;
+                if(settings.Fox) {
+                    if(m.Cat==null || m.Fox==null || m.Tip!=tip || m.Fox.Count>11 || settings.Laser)return 26;
+                    if(m.Fox.Count>0)prints++;
+                    var pet=m.Cat;
+                    if(pet.scrollPose<-.7f)bows++;
+                    if(pet.Rest>.95f)sleep++;
+                    if(pet.leftPaw>.25f)gestures|=1;
+                    if(pet.rightPaw>.25f)gestures|=2;
+                    if(pet.startle>.25f)gestures|=4;
+                    if(pet.scrollPose>.1f)gestures|=8;
+                    if(pet.scrollPose<-.1f)gestures|=16;
+                    if(pet.seat>.7f)gestures|=32;
+                    if(pet.Rest>.95f && m.Fox.Count==0)gestures|=64;
+                } else if(m.Fox!=null || m.Cat==null)return 28;
+                {
+                    var c=m.Cat;
+                    if(angles && c.toward>.38f && Math.Abs(c.frontSide)>.3f) {
+                        if(c.frontSide<0)leftViews++;else rightViews++;
+                    }
+                    if(i<65 && c.Holds>0) walk++;
+                    if(c.gallop>.65f)run++;
+                    if(c.lift>.6f) {if(c.attack)attack++;else if(c.descending)down++;else up++;}
+                    if(c.hunt>.7f)hunt++;
+                    pounces=Math.Max(pounces,c.Pounces);
+                    title=c.attack?"Бросок":c.hunt>.2f?"Засада":c.lift>.01f?(c.descending?"Прыжок вниз":"Прыжок вверх"):
+                        c.gallop>.4f?"Галоп":i<65?"Шаг":"Black Smoke";
+                    if(settings.Fox)title="FOX  /  "+(m.Busy?"Ожидание":c.Rest>.4f?"Сон":title=="Black Smoke"?"Погоня":title);
+                    log.WriteLine("{0} {1} x={2:F1} y={3:F1} gallop={4:F2} lift={5:F2} hunt={6:F2} holds={7} slip={8:F3}",i,title,c.Position.X,c.Position.Y,c.gallop,c.lift,c.hunt,c.Holds,c.Slip);
+                }
+                bool dark=i>=154 && i<346 || i>=440;
+                if(portrait){dark=i>=108;title="FOX";} 
+                if(angles){dark=i<90;title=dark?"По диагонали влево":"По диагонали вправо";night=Color.FromArgb(25,26,41);}
+                Color bg=dark?night:cream,fg=dark?cream:night;
+                g.Clear(bg);
+                var state=g.Save();
+                g.SetClip(new Rectangle(0,0,1920,820));
+                g.TranslateTransform(960,445);g.ScaleTransform(4,4);g.TranslateTransform(-960,-900);
+                render.Draw(g,m,cable,desk);g.Restore(state);
+                Label(g,title,28,42,32,fg);Label(g,"4×",22,1820,40,fg);
+                state=g.Save();
+                using(var b=new SolidBrush(fg))g.FillRectangle(b,0,820,1920,260);
+                g.SetClip(new Rectangle(0,820,1920,260));render.Draw(g,m,cable,desk);g.Restore(state);
+                Label(g,"1:1",18,42,844,bg);
+                frame.Save(Path.Combine(dir,"f"+i.ToString("000")+".png"),ImageFormat.Png);
+            }
+            if(portrait){log.WriteLine("bow={0} asleep={1} gallop={2}",bows,sleep,run);return bows>0 && sleep>0 && run>0?0:32;}
+            if(angles) {
+                log.WriteLine("left={0} right={1}",leftViews,rightViews);
+                return leftViews>0 && rightViews>0?0:30;
+            }
+            log.WriteLine("walk={0} gallop={1} up={2} down={3} hunt={4} attack={5} pounces={6} prints={7} gestures={8}",walk,run,up,down,hunt,attack,pounces,prints,gestures);
+            if(foxDemo && gestures!=127)return 31;
+        }
+        return walk>0 && run>0 && up>0 && down>0 && hunt>0 && attack>0 && pounces==1 && prints>0?0:29;
+    }
 }
-

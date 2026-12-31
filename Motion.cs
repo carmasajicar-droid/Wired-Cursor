@@ -10,7 +10,7 @@ internal sealed class Motion
     public PointF Centre;
     public float Scale;
     public bool Active;
-    internal bool Busy,Smoke,Spirit,Ink,Black;
+    internal bool Busy,Spirit,Ink,Black;
     internal Laser Spot=new Laser();
     internal float Scatter,MountScale;
     // Rising edges are consumed once per visual frame. A raw press that
@@ -19,22 +19,35 @@ internal sealed class Motion
     internal void Press(int mask) {edges|=mask;}
     internal bool HasPress {get{return edges!=0;}}
     internal bool MiddleHeld {get{return (held&4)!=0;}}
+    internal Fox Fox;
+    internal int Fire;
+    internal readonly Drops InkTrail=new Drops();
     internal Cat Cat;
     internal float CatFactor=1;
     internal void Skin(Settings settings,Desktop desk,float dt) {
         MountScale=desk.ScaleAt(0,settings.Height);
-        Spot=settings.Spot;Smoke=settings.Smoke;Spirit=settings.Spirit;Ink=settings.Ink;Black=settings.Black;
+        Spot=settings.Spot;Fire=settings.Fire;Spirit=settings.Spirit;Ink=settings.Ink;Black=settings.Black;
         float target=settings.CatPercent/100f;
-        CatFactor=Cat==null?target:Ease(CatFactor,target,Clamp(dt,.001f,.04f),.085f);
-        Active|=settings.Laser && CatFactor!=target;
-        UpdateCat(settings.Laser,desk,dt);
+        CatFactor=Cat==null && Fox==null?target:Ease(CatFactor,target,Clamp(dt,.001f,.04f),.085f);
+        Active|=(settings.Laser || settings.Fox) && CatFactor!=target;
+        if(settings.Fox && Fox==null)Fox=new Fox();
+        UpdateCat(true,desk,dt);
+        Active|=InkTrail.Step(this,dt);
+        if(settings.Fox) {
+
+            Active|=Fox.Step(this,Clamp(dt,.001f,.05f));
+        } else Fox=null;
     }
     internal void UpdateCat(bool laser,Desktop desktop,float dt) {
         int buttons=edges;edges=0;
         if(!laser) {Cat=null;return;}
         if(Cat==null) Cat=new Cat();
+        bool isFox=Fire!=0 || (!Black&&!Ink&&!Spirit);
+        if(Cat.Vulpine!=isFox)Cat=new Cat{Position=Cat.Position,Vulpine=isFox};
+        Cat.Liquid=Ink;
         Cat.React(buttons);
-        Active|=Cat.Step(this,desktop,Math.Max(.001f,Math.Min(.04f,dt)));
+        dt=Clamp(dt,.001f,.04f);
+        Active|=isFox?Cat.FoxStep(this,desktop,dt):Cat.Step(this,desktop,dt);
     }
     bool started;
     static float Clamp(float x,float min,float max) {return Math.Max(min,Math.Min(max,x));}
@@ -42,7 +55,7 @@ internal sealed class Motion
         float v=b+(a-b)*(float)Math.Exp(-dt/tau);
         return Math.Abs(v-b)<.004f?b:v;
     }
-    public void Reset() {edges=held=0;Busy=false;Cat=null;started=false; speed=roll=Tilt=Sway=Wheel=Left=Right=0;}
+    public void Reset() {edges=held=0;Busy=false;InkTrail.Clear();Fox=null;Cat=null;started=false; speed=roll=Tilt=Sway=Wheel=Left=Right=0;}
     public void Step(Size area, float scale, Point pos, bool l,bool r, int scroll,float dt) {
         Step(new Desktop(area),0,scale,pos,l,r,scroll,dt);
     }
@@ -90,17 +103,4 @@ internal sealed class Motion
                side!=target || Scale!=requested || offsetX!=wantX || offsetY!=wantY;
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
 

@@ -7,8 +7,8 @@ internal sealed class Settings
     internal int Height=88,Opacity=100;
     internal int CatPercent=135;
     internal ToolStripMenuItem CatSizes(Action changed) {
-        var menu=new ToolStripMenuItem("Размер котёнка");
-        foreach(int percent in new[]{75,100,115,135,150,175,200}) {
+        var menu=new ToolStripMenuItem("Размер питомца");
+        foreach(int percent in Sizes) {
             int v=percent;
             var option=new ToolStripMenuItem(v+" %"+(v==135?" · по умолчанию":""));
             option.Checked=v==CatPercent;
@@ -38,28 +38,42 @@ internal sealed class Settings
         }
         return menu;
     }
-    internal bool Paused,Laser=true,Smoke,Spirit,Ink,Black=true;
+    internal bool Paused,Laser=true,Spirit,Ink,Black=true,Fox;
+    internal int Fire;
+    internal int SkinId {get{return Fire>0?6+Fire:Fox?5:Ink?1:Spirit?2:0;}}
+    internal static readonly string[] Names={"Black Smoke","Ink Cat","Smoke Spirit","","","FOX","","FIRE FOX · Gold","FIRE FOX · Coal","FIRE FOX · Gas","Pixel Fire Fox"};
+    internal void SelectSkin(int id) {
+        if(id<0 || id>=Names.Length || Names[id]=="")id=0;
+        Fire=id>=7?id-6:0;Fox=id==5 || Fire>0;
+        Black=id==0;Ink=id==1;Spirit=id==2;Laser=!Fox;
+    }
+    internal static readonly int[] Sizes={75,100,115,135,150,175,200};
+    internal void Preferences(string file,bool save) {
+        try {
+            if(save) {System.IO.File.WriteAllText(file,SkinId+","+CatPercent);return;}
+            if(!System.IO.File.Exists(file) || new System.IO.FileInfo(file).Length>40)return;
+            string[] parts=System.IO.File.ReadAllText(file).Split(',');
+            int id,size;
+            if(parts.Length==2 && int.TryParse(parts[0],out id) && int.TryParse(parts[1],out size)
+                && Array.IndexOf(Sizes,size)>=0) {SelectSkin(id);CatPercent=size;}
+        } catch(System.IO.IOException) {} catch(UnauthorizedAccessException) {}
+    }
     internal ToolStripMenuItem Skins(Action changed) {
         var menu=new ToolStripMenuItem("Скин");
-        var mouse=new ToolStripMenuItem("Biscuit");
-        var cat=new ToolStripMenuItem("Laser Cat");
-        var smoke=new ToolStripMenuItem("Smoke Cat");
-        var spirit=new ToolStripMenuItem("Smoke Spirit");
-        var ink=new ToolStripMenuItem("Ink Cat");
-        var black=new ToolStripMenuItem("Black Smoke"){Checked=true};
-        menu.DropDownItems.Add(black);
-        menu.DropDownItems.Add(ink);
-        menu.DropDownItems.Add(spirit);
-        menu.DropDownItems.Add(smoke);menu.DropDownItems.Add(mouse);menu.DropDownItems.Add(cat);
-        menu.DropDownItemClicked+=delegate(object sender,ToolStripItemClickedEventArgs e) {
-            Black=e.ClickedItem==black;black.Checked=Black;
-            Ink=e.ClickedItem==ink;ink.Checked=Ink;
-            Spirit=e.ClickedItem==spirit;spirit.Checked=Spirit;Smoke=e.ClickedItem==smoke;Laser=Black || Ink || Spirit || Smoke || e.ClickedItem==cat;
-            cat.Checked=e.ClickedItem==cat;smoke.Checked=Smoke;mouse.Checked=!Laser;changed();
-        };
+        string[] names=Names;
+        foreach(int id in new[]{0,1,2,5,7,8,9,10}) {
+            int k=id;
+            var option=new ToolStripMenuItem(names[k]){Checked=k==SkinId};
+            option.Click+=delegate {
+                SelectSkin(k);
+                foreach(ToolStripMenuItem item in menu.DropDownItems)item.Checked=item==option;
+                changed();
+            };
+            menu.DropDownItems.Add(option);
+        }
         return menu;
     }
-    internal bool Solid {get{return Black || Ink || Smoke;}}
+    internal bool Solid {get{return Fox || Black || Ink;}}
     internal byte Alpha {get{return Solid?(byte)255:(byte)Math.Round(Opacity*2.55);}}
     internal ToolStripMenuItem Options(string name,int[] values,bool size,Action changed) {
         var menu=new ToolStripMenuItem(name);
@@ -77,11 +91,4 @@ internal sealed class Settings
         return menu;
     }
 }
-
-
-
-
-
-
-
 

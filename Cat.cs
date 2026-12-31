@@ -101,6 +101,7 @@ internal sealed partial class Cat
     bool ink,gold;
     // Keep the pointer's own palette independent of the kitten.
     Color Fur(int rgb) {
+        if(fox)return C(rgb==Coat?Ginger:rgb==Far?Chestnut:rgb==0x383c43 || rgb==0xa6a7ab?Coffee:rgb==Cream?Cream:0xe75d18);
         if(!ink) return C(rgb);
         return rgb==0xb6b9b1 || rgb==0xa6a7ab ? Color.Ivory : Color.Black;
     }
@@ -111,10 +112,11 @@ internal sealed partial class Cat
     void Leg(Graphics g,bool fore,bool near,float reach,float bob) {
         int tone=near?Coat:Far;
         float brace=Math.Max(leftPaw,rightPaw);
-        float hip=fore?Fore+5*brace:Rear;
+        float strideShift=gallop*3*(float)Math.Cos(phase);
+        float hip=fore?Fore+5*brace+strideShift:Rear-strideShift;
         int index=(fore?1:0)+(near?2:0);
         PointF offset=Paw(index);
-        float toe=hip+(near?3:-3)+offset.X;
+        float toe=hip+(near?3:-3)+offset.X-(fore?strideShift:-strideShift);
         float floor=Ground+offset.Y+bob;
         if(fore) {
             toe+=stretch*10;
@@ -136,6 +138,8 @@ internal sealed partial class Cat
             toe+=Math.Max(0,-scrollPose)*6;
             floor-=Math.Max(0,scrollPose)*4;
         }
+        if(!fore){toe+=hunt*5;floor-=hunt*2;}
+        if(attack){toe+=(fore?11:-8)*lift;floor-=6*lift;}
         floor-=startle*(fore?6:4);toe+=startle*(fore?3:-3);
         // Two-link inverse kinematics. Bend the elbow and stifle on
         // opposite sides of the hip-to-foot chord. Fold the rear hock.
@@ -149,25 +153,29 @@ internal sealed partial class Cat
         Curve(g,Fur(tone),fore?6:8,hip,-3,hip,0,knee,ky-3,knee,ky);
         Curve(g,Fur(tone),4.3f,knee,ky,knee,ky,heel,hy,heel,hy);
         Curve(g,Fur(tone),3.3f,heel,hy,heel,hy,toe-1,floor-1,toe,floor);
-        FurOval(g,tone,toe-1.6f,floor-1.8f,5.7f,3.3f);
+        FurOval(g,fox?Cream:tone,toe-1.6f,floor-1.8f,5.7f,3.3f);
     }
     void Profile(Graphics g,float hit) {
+        if(fox){Vixen(g);return;}
         float stride=(float)Math.Sin(phase)*run;
         float curl=Smooth(Rest);
         float inhale=(float)Math.Sin(breath)*curl;
         float strike=Math.Max(leftPaw,rightPaw);
         float bob=bounce*(1-curl);
 
-        float extension=Math.Abs(stride)*1.6f+stretch*4+5*strike;
-        float arch=1+4*startle+2*inhale+wiggle*1.7f+3*(run-Math.Abs(stride))+stretch*3;
+        float flex=gallop*(float)Math.Cos(phase);
+        float extension=3*flex+gallop*2+Math.Abs(stride)*1.6f+stretch*4+5*strike;
+        float arch=1+fluid-3*flex+4*startle+2*inhale+wiggle*1.7f+3*(run-Math.Abs(stride))+stretch*3;
         float wag=(tail[4]*.33f+(float)Math.Sin(breath)*.32f)*(1-Rest);
         var pose=g.Save();
         g.TranslateTransform(0,-bob);
 
         // The root follows the pelvis; the tip trails the stride.
-        float tx=-26+wag*3+curl*12,ty=-36+wag*2+curl*45+stalk*7-stretch*3+hit*4;
+        float twitch=hunt*4*(float)Math.Sin(AirTime*27);
+        float tx=-20+wag*2+curl*8-9*gallop-7*hunt;
+        float ty=-25+wag*1.6f+curl*34+stalk*4-stretch*2+hit*4+gallop*12+hunt*14+twitch;
         float tailTurn=Smooth((Rest-.15f)/.8f);
-        Curve(g,Fur(Coat),ink?3.2f:4.1f,-14,-5,-26+tail[0]*(1-curl)+curl*5,-7+curl*7+tail[1]*(1-curl),
+        Curve(g,Fur(Coat),ink?3.2f:4.1f,-14,-5,-22+tail[0]*(1-curl)+curl*5,-7+curl*7+tail[1]*(1-curl),
             tx+6+tail[2]*(1-curl)-curl*12,ty+tail[3]*(1-curl),tx,ty);
         float nearReach=bat*(1-strike);
         Leg(g,false,false,0,bob);
@@ -183,17 +191,18 @@ internal sealed partial class Cat
         }
         Leg(g,false,true,0,bob);
         Leg(g,true,true,nearReach,bob);
-        Curve(g,Fur(0x282b30),1.1f,-14,-9,-12,-12,-9,-13-arch,-5,-12-arch);
+        if(!fox)Curve(g,Fur(0x282b30),1.1f,-14,-9,-12,-12,-9,-13-arch,-5,-12-arch);
         // Sweep the tail across the folded paws, then lower the chin onto it.
-        Curve(g,Fur(Coat),(ink?3:3.6f)+curl,tx,ty,tx-6+tailTurn*12,ty-1+curl*6,
-            tx-7+tailTurn*25,ty+4,tx-7+tailTurn*33+tail[4]*.4f*(1-curl),ty+6-4*curl+tail[4]*.5f*(1-curl));
+        
+        if(!fox)Curve(g,Fur(Coat),(ink?3:3.6f)+curl,tx,ty,tx-6+tailTurn*12,ty-1+curl*6,
+            tx-7+tailTurn*25,ty+4,tx-5+tailTurn*31+tail[4]*.4f*(1-curl),ty+6-4*curl+tail[4]*.5f*(1-curl));
         if(curl>.01f) {
             Curve(g,Color.FromArgb((int)(220*curl),Fur(0x474950)),1.6f,-15,7,-9,12,-2,8,7,10);
             FurOval(g,0x26272c,6,9,7*curl,3*curl);
         }
-        g.TranslateTransform(15+extension-6*curl-2*strike,-12-5*strike-6*scrollPose+curl*12.7f-inhale*.38f+bat*2+hit*2+wash*6+stalk*4+stretch*8);
+        g.TranslateTransform(15+extension-6*curl-2*strike,-12+nod-5*strike-6*scrollPose+curl*12.7f-inhale*.38f+bat*2+hit*2+wash*6+stalk*4+stretch*8);
         if(gold) Oval(g,0,-10,-9,19,17);
-        g.ScaleTransform(1.06f,1.07f);g.RotateTransform(-21*scrollPose+gaze*43*(1-curl)-curl*9+hit*9+wash*26+stretch*12);
+        g.ScaleTransform(1.06f/(.84f+.16f*Math.Min(1,Math.Abs(turn)/.96f)),1.07f/(1-.35f*hunt));g.RotateTransform(-21*scrollPose+gaze*33*(1-curl)-curl*9+hit*9+wash*26+stretch*12);
         using(var h=new GraphicsPath())
         using(var coat=new SolidBrush(Fur(Coat))) {
             h.AddBezier(-9,2,-9,-1,-8,-3,-9+ear*2*(1-curl),-12-curl*1.6f);
@@ -208,7 +217,7 @@ internal sealed partial class Cat
         }
         using(var lining=new SolidBrush(Fur(0x383c43))) g.FillPolygon(lining,new[]{new PointF(-7.6f+ear*1.35f*(1-curl),-9-curl),new PointF(-3.5f,-6),new PointF(-6.5f,-4)});
         if(Rest<.75f) {
-            if(gold) Eye(g,3,-1.2f,2.85f,.55f); else FurOval(g,0xb6b9b1,3,-3,2.7f,2.1f);
+            if(gold) Eye(g,3,-1.2f,2.85f,.8f*look*face); else FurOval(g,0xb6b9b1,3,-3,2.7f,2.1f);
             if(!gold) FurOval(g,Coat,4.7f,-3+gaze,.75f,1.8f);
         } else {
             Curve(g,Fur(0xa6a7ab),1.2f,-6,0,-5,2,-3,2,-2,0);
@@ -227,10 +236,13 @@ internal sealed partial class Cat
         float px=-side*span*.44f,py=4+depth*3+coil;
         float hx=px+side*span,hy=py-10-depth*(span-5)+3*coil;
         float wave=tail[4]+3*(float)Math.Sin(breath);
-        float endX=px-side*22+wave-depth*(13+5*lift)-side*9*(1-back);
-        float endY=py+depth*(14+7*lift)-5*(1-lift)-26*(1-back);
-        Curve(g,Fur(Coat),ink?3.1f:4,px,py,px-6*side+tail[0],py+12,endX+7,endY+4,endX,endY);
-        Curve(g,Fur(Coat),2.6f,endX,endY,endX-3,endY-1,endX-4+ear,endY-4,endX-2,endY-6);
+        float endX=px-side*16+wave*.72f-depth*(10+3*lift)-side*9*(1-back);
+        float endY=py+depth*(11+5*lift)-5*(1-lift)-26*(1-back);
+        if(fox)BrushTail(g,px,py,px-6*side+tail[0],py+10,endX+4,endY+4,endX-9,endY-3);
+        else {
+            Curve(g,Fur(Coat),ink?3.1f:4,px,py,px-6*side+tail[0],py+12,endX+7,endY+4,endX,endY);
+            Curve(g,Fur(Coat),2.6f,endX,endY,endX-3,endY-1,endX-4+ear,endY-4,endX-2,endY-6);
+        }
         for(int i=-1;i<=1;i+=2) {
             float reach=pull*(11+i*3);
             float ax=hx+i*(7+depth),ay=hy+6;
@@ -238,23 +250,31 @@ internal sealed partial class Cat
             float strike=i<0?leftPaw:rightPaw;
             fx+=Limit(aimX-fx,12)*strike;fy-=7*strike+3*scrollPose;
             Curve(g,Fur(Far),4.6f,ax,ay,ax,ay+3,fx-i,fy+4,fx,fy);
-            FurOval(g,Coat,fx-2.6f,fy-2,5.2f,5);
+            FurOval(g,fox?Cream:Coat,fx-2.6f,fy-2,5.2f,5);
         }
         Curve(g,Fur(Coat),16,px,py-4,px,py-10,hx-side*6,hy+5,hx,hy+3);
+        if(fox)for(int j=-1;j<=1;j+=2)FeltEar(g,hx+j*5.8f+ear,hy-5+push,j,false);
         FurOval(g,Coat,hx-9,hy-7,18,15);
-        using(var b=new SolidBrush(Fur(Coat))) for(int i=-1;i<=1;i+=2)
+        if(fox)g.FillEllipse(Plush.Nap,hx-9,hy-7,18,15);
+        else using(var b=new SolidBrush(Fur(Coat))) for(int i=-1;i<=1;i+=2)
             g.FillPolygon(b,new[]{new PointF(hx+i*9,hy),new PointF(hx+i*(9+coil)+ear,hy-13+2*push),new PointF(hx+i*1,hy-5)});
         FurOval(g,Coat,px-10-coil,py-12,20+2*coil,17);
+        if(fox)g.FillEllipse(Plush.Nap,px-10-coil,py-12,20+2*coil,17);
         for(int i=-1;i<=1;i+=2) {
             float kx=px+i*(6+coil+(ink?3*fold:0)),ky=py-3;
             float footX=kx-side*(11*push+3)+i*(1-3*fold);
             float footY=py+5+9*push-(ink?1:5)*fold-coil;
             Curve(g,Fur(Coat),6,kx,ky,kx+i*3,ky+2,footX,footY-3,footX,footY);
-            FurOval(g,Far,footX-2.4f,footY-1,4.8f,3.8f);
+            FurOval(g,fox?Cream:Far,footX-2.4f,footY-1,4.8f,3.8f);
         }
         Curve(g,Fur(0x30333a),1.2f,px-7,py-4,px-7,py-9,px-4,py-10,px,py-10);
     }
     void Eye(Graphics g,float x,float y,float radius,float glance) {
+        if(fox) {
+            float r=radius*.82f;x+=glance;
+            Oval(g,Coffee,x-r,y-r,2*r,2*r);
+            Oval(g,0xffffff,x-r*.55f,y-r*.7f,r*.58f,r*.58f);return;
+        }
         Oval(g,0xffcf38,x-radius,y-radius,2*radius,2*radius);
         float pupil=.51f*radius;
         Oval(g,0,x-pupil+glance,y-pupil,2*pupil,2*pupil);
@@ -269,16 +289,21 @@ internal sealed partial class Cat
         g.ScaleTransform(.81f+.19f*rise,1);
 
         float tailX=12+6*rise+3*(float)Math.Sin(breath*.81f);
-        Curve(g,Color.Black,3.8f,6,7,18,14,tailX+6,3,tailX,-3+tail[3]*.28f);
-        Oval(g,0,-13,0,26,13);
-        Oval(g,0,-10,-10-rise*2,20,23+rise*2);
+        if(fox)BrushTail(g,6,7,18,14,tailX+6,3,tailX+4,-10+tail[3]*.28f);
+        else Curve(g,Color.Black,3.8f,6,7,18,14,tailX+6,3,tailX,-3+tail[3]*.28f);
+        int baseColor=fox?Ginger:0;
+        Oval(g,baseColor,-13,0,26,13);
+        Oval(g,baseColor,-10,-10-rise*2,20,23+rise*2);
+        if(fox){g.FillEllipse(Plush.Nap,-10,-10-rise*2,20,23+rise*2);Oval(g,Cream,-5,-6,10,15);}
         for(int i=-1;i<=1;i+=2)
-            Oval(g,0,4*i-3,7,6,7);
+            Oval(g,fox?Cream:0,4*i-3,7,6,7);
         WaitingHead(g,rise);
+        if(fox){g.ScaleTransform(1.3f,1.24f);FoxHead(g,0,0);return;}
         for(int i=-1;i<=1;i+=2) {
-            g.FillPolygon(Brushes.Black,new[]{new PointF(i*12,0),new PointF(i*(12+ear*.65f),-17),new PointF(i*2,-8)});
+            using(var b=new SolidBrush(C(baseColor)))g.FillPolygon(b,new[]{new PointF(i*12,0),new PointF(i*(12+ear*.65f),-17),new PointF(i*2,-8)});
         }
-        Oval(g,0,-13,-10,26,21);
+        Oval(g,baseColor,-13,-10,26,21);
+        
         for(int i=-1;i<=1;i+=2) Eye(g,i*5.7f,1.8f,3.55f,.34f*face);
     }
     // Draw the small ring in device space after the smoke pass.
@@ -299,32 +324,55 @@ internal sealed partial class Cat
         g.Restore(state);
     }
     void Toward(Graphics g) {
-        float side=Limit(frontSide,.95f),depth=(float)Math.Sqrt(1-side*side);
-        float rump=-side*12,chin=side*14;
-        float nod=1.3f*(float)Math.Cos(phase*2)*run;
-        float crown=-10+depth*4+nod;
-        float tip=rump-side*19+tail[4]+5*(float)Math.Sin(breath)-depth*6;
-        Curve(g,Fur(Coat),3.4f,rump,-9,rump-7,-23,tip+6,-39,tip,-36);
-        Curve(g,Fur(Coat),2.8f,tip,-36,tip-3,-35,tip-4,-34,tip-4,-31);
-        for(int i=-1;i<=1;i+=2) {
-            float swing=i*run*(float)Math.Sin(phase);
-            float heel=rump+i*8-side*5*swing;
-            Curve(g,Fur(Far),5.4f,rump+i*5,-9,heel,-6,heel+i*2,-2,heel,6-swing*4);
+        float side=Limit(frontSide,.94f),depth=(float)Math.Sqrt(1-side*side);
+        float jump=descending?lift:0;
+        float rump=-side*(10+3*jump),chin=side*(14+4*jump);
+        float crown=-10+depth*6+.85f*(float)Math.Cos(phase*2)*run+3*jump+3*coil;
+        float bend=Limit(-side*1.65f+.35f*(float)Math.Sin(breath),1);
+        float tip=rump+bend*13+tail[4]*.35f;
+        float topY=-23+2*(float)Math.Sin(breath)+jump*4;
+        if(fox)BrushTail(g,rump,-8,rump+bend*12,-8,tip-bend*6,topY,tip+bend*9,topY-4);
+        else {
+            Curve(g,Fur(Coat),3.2f,rump,-8,rump+bend*12,-8,tip-bend*6,topY,tip,topY);
+            Curve(g,Fur(Coat),2.5f,tip,topY,tip+bend*4,topY,tip+bend*5,topY+4+ear,tip+bend*3,topY+5);
         }
-        Curve(g,Fur(Coat),15,rump,-6,rump,-9,chin,-5,chin,crown-1);
-        for(int i=-1;i<=1;i+=2) {
-            float swing=i*run*(float)Math.Sin(phase);
-            float toe=chin+i*6+side*swing*6,y=11+swing*4;
-            float strike=i>0?leftPaw:rightPaw;
-            toe+=Limit(aimX-toe,12)*strike;y+=strike*9-4*scrollPose;
-            Curve(g,Fur(Coat),4.4f,chin+i*6,0,chin+i*8,6,toe,8,toe,y);
-            FurOval(g,Coat,toe-2.8f,y-1.6f,5.6f,3.8f);
+        for(int pass=0;pass<2;pass++) {
+            bool front=pass==1;
+            for(int i=-1;i<=1;i+=2) {
+                int index=pass+(i>0?2:0);
+                float t=FootCycle(index),swing=run*(float)Math.Sin(6.283185f*t);
+                float near=-i*side;
+                float root=(front?chin-side*6:rump)+i*(front?4.2f:5)*depth;
+                float top=front?crown+3:-6;
+                float reach=front?8*(i>0?leftPaw:rightPaw):0;
+                float toe=root+side*(swing*6+(front?3+5*jump+reach:-3*jump))+i*1.25f;
+                float y=(front?8:7-depth*5)+near*2.6f+3*depth*swing-2*run*Math.Max(0,(float)Math.Cos(phase+i));
+                y+=front?(4+i*1.6f)*jump-4*scrollPose+reach*depth:-5*jump;
+                float elbow=root+(front?-side*3:side*4)+i*(1.6f+swing);
+                float mid=top+(y-top)*.54f-1.7f*Math.Abs(swing);
+                Curve(g,Fur(front?Coat:Far),front?5:6,root,top,elbow,mid,toe-side*2,y-2,toe,y);
+                FurOval(g,fox?Cream:Coat,toe-2.9f+side,y-2,5.8f,4.4f);
+            }
+            if(!front) {
+                FurOval(g,Coat,rump-9,-15,18,18);
+                Curve(g,Fur(Coat),17,rump,-7,rump,-11,chin-side*7,-7,chin-side*5,crown+1);
+            }
         }
-        g.TranslateTransform(chin,crown);
-        FurOval(g,Coat,-10,-8,20,16);
+        g.TranslateTransform(chin,crown+(fox?0:nod));
+        float yaw3=side*.82f+look*.12f;
+        g.RotateTransform(yaw3*6);
+        if(fox){g.ScaleTransform(1.2f,1.1f);FoxHead(g,yaw3,0);return;}
+        FurOval(g,Coat,-10.6f,-8.6f,21.2f,17.4f);
         using(var b=new SolidBrush(Fur(Coat))) for(int i=-1;i<=1;i+=2) {
-            g.FillPolygon(b,new[]{new PointF(i*9,0),new PointF(i*11+ear,-15),new PointF(i*1,-5)});
-            if(gold) Eye(g,i*4.6f+side*2,0,2.9f,side*.5f); else FurOval(g,0xb6b9b1,i*4+side*3-1,-1,2.4f,2.1f);
+            g.FillPolygon(b,new[]{new PointF(i*9.8f,0),new PointF(i*9.7f+ear-yaw3,-14+i*yaw3),new PointF(i*1,-5)});
+        }
+        
+        for(int i=-1;i<=1;i+=2) {
+            // Foreshorten the spacing, never collapse the far eye to a pinprick.
+            float far=1-.12f*Math.Max(0,i*yaw3);
+            float eyeX=i*(4.9f-.95f*yaw3*yaw3)+yaw3*3.6f;
+            if(gold) Eye(g,eyeX,.65f,3.05f*far,look*.58f*far);
+            else FurOval(g,0xb6b9b1,eyeX-1,0,2*far,2);
         }
     }
     internal double SmokeTime;
@@ -341,6 +389,8 @@ internal sealed partial class Cat
         g.TranslateTransform(0,-25*startle+3*landing);
         g.ScaleTransform(1+.08f*landing,1-.23f*landing);
         if(gold && seat>.45f) {Sitting(g);g.Restore(state);return;}
+        if(fox){FoxPose(g);g.Restore(state);return;}
+        if(descending || attack)g.TranslateTransform(0,-lift*impulse+coil*3);
         if(toward>.38f && back<.34f) {
             Toward(g);g.Restore(state);return;
         }
@@ -351,42 +401,34 @@ internal sealed partial class Cat
             g.Restore(state);return;
         }
         g.TranslateTransform(0,Rest*3+stalk*1.2f);
-        g.ScaleTransform(1-Math.Max(back,toward)*.66f,1);
+        g.TranslateTransform(0,4.2f*hunt);
+        g.ScaleTransform(1-Math.Max(back,toward)*.45f,1-.35f*hunt);
         float flip=turn<0?-1:1;
-        g.ScaleTransform(flip*Math.Max(.04f,Math.Min(1,Math.Abs(turn)/.96f)),1-.16f*Rest-.1f*stalk);
+        float width=Math.Max(.04f,Math.Min(1,Math.Abs(turn)/.96f));
+        width=.84f+.16f*width;
+        g.ScaleTransform(flip*width,1-.16f*Rest-.1f*stalk);
 
-        Profile(g,0);
-        if(Math.Abs(turn)<.7f) {
-            // Frontal projection during a turn bridges the two profiles.
+        if(Math.Abs(turn)<.56f && !waiting && hunt<.2f && (fox?Rest<.38f:Rest<.25f)) {
             g.Restore(state);state=g.Save();
             g.TranslateTransform(x,y);g.ScaleTransform(s*KittenScale,s*KittenScale);
-            g.TranslateTransform(0,Rest*3+stalk*1.2f-25*startle+3*landing);
-            float front=Smooth(1-Math.Abs(turn)/.7f);
-            using(var frontal=new SolidBrush(Color.FromArgb(ink?255:(int)(255*front),Fur(Coat)))) {
-                g.FillEllipse(frontal,-10,-14,20,24);
-                g.TranslateTransform(15*turn,-12+Rest*8);
-                g.FillEllipse(frontal,-9,-7,18,15);
-                g.FillPolygon(frontal,new[]{new Point(-9,-12),new Point(-2,-5),new Point(-8,0)});
-                g.FillPolygon(frontal,new[]{new Point(9,-12),new Point(2,-5),new Point(8,0)});
-                if(front>.48f && gold) {Eye(g,-4,0,2.6f,0);Eye(g,4,0,2.6f,0);} else if(front>.48f) {FurOval(g,0xb6b9b1,-5,-2,2,2);FurOval(g,0xb6b9b1,3,-2,2,2);}
-            }
-        }
+            float keep=frontSide;frontSide=turn*1.5f;
+            Toward(g);frontSide=keep;
+        } else if(fox && Rest>.05f) FoldFox(g);
+        else Profile(g,0);
         g.Restore(state);
     }
     internal void Draw(Graphics g,Motion m,Cable cable,DustStrip dust,SmokeArt smoke=null) {
         float s=m.Scale;
-        ink=m.Ink || m.Black;gold=m.Black;
-        Beam(g,cable,m,dust);
+        fox=m.Fox!=null;ink=m.Ink || m.Black || fox;gold=m.Black || fox;
+        if(!fox)Beam(g,cable,m,dust);
         float catScale=s*m.CatFactor;
         if(smoke==null) Pose(g,Position.X,Position.Y,catScale,true);
         else smoke.Draw(g,this,catScale);
         if(gold) Indicator(g,catScale*KittenScale);
+        if(fox){Charm(g,m);return;}
         g.TranslateTransform(m.Tip.X,m.Tip.Y);g.ScaleTransform(s,s);
 
         Light(g,m.Spot.Diameter*.5f,m.Spot.Tint,m.Spot.Power,m.Spot.Glow);
     }
 }
-
-
-
 
