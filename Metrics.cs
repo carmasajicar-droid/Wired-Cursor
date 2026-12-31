@@ -24,7 +24,7 @@ internal sealed class Metrics {
     internal static void Log(string value){
         try {
             if(File.Exists(path)&&new FileInfo(path).Length>65536)File.WriteAllText(path,"");
-            File.AppendAllText(path,"0.3.23 "+DateTime.UtcNow.ToString("s")+" "+value+Environment.NewLine);
+            File.AppendAllText(path,typeof(Metrics).Assembly.GetName().Version.ToString(3)+" "+DateTime.UtcNow.ToString("s")+" "+value+Environment.NewLine);
         }catch(IOException){}catch(UnauthorizedAccessException){}
     }
     internal static void Error(Exception e){
@@ -42,14 +42,14 @@ internal sealed class Metrics {
         info="M"+i+" "+r+" "+Math.Round(96*zoom)+"dpi "+Hz+"Hz";
         Log(info);
     }
-    internal void Reset(){last=0;}
+    internal void Reset(){last=0;prevSpan=0;}
     internal void Frame(Motion m,Settings s){
         long now=Stopwatch.GetTimestamp();
         double ms=(now-last)*1000.0/Stopwatch.Frequency;
         if(last!=0 && ms<500)times[count++%360]=ms;
         last=now;
         var c=m.Cat;
-        if(c.Span>27 || float.IsNaN(c.Span) || (prevSpan>0 && Math.Abs(prevSpan-c.Span)>6))Log("rig anomaly "+c.PoseName+" span="+c.Span);
+        if(c.Vulpine && (c.Span>27 || float.IsNaN(c.Span) || (prevSpan>0 && Math.Abs(prevSpan-c.Span)>6)))Log("rig anomaly "+c.PoseName+" span="+c.Span);
         prevSpan=c.Span;
         state=Settings.Names[s.SkinId]+" "+c.PoseName+" span="+c.Span.ToString("F1")+" scale="+m.Scale.ToString("F2");
         if(count>0 && count%600==0)Log(Report());
@@ -95,3 +95,4 @@ internal sealed class Pulse:IDisposable {
     }
     public void Dispose(){stopped=true;worker.Join();}
 }
+

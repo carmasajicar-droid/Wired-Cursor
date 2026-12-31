@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Drawing.Drawing2D;
 
-internal static class Showcase {
+internal static partial class Showcase {
     static Point PathAt(int i){
         int[] f={0,19,32,49,66,79,99,119};
         int[] x={-70,72,-70,-92,72,48,48,48};
@@ -72,7 +72,7 @@ internal static class Showcase {
                         var state=g.Save();
                         g.SetClip(new Rectangle(x,y+30,640,170));g.TranslateTransform(x-320,y-242);
                         renders[j].Draw(g,m,cable,desk);g.Restore(state);
-                        if(j==0)g.DrawString(n<120?"0.3.26     /     FOX":n<177?"Шаг":n<223?"Рысь":n<292?"Галоп и разворот":n<330?"Прыжок вверх":n<360?"Прыжок вниз":"Остановка",font,text,20,645);
+                        if(j==0)g.DrawString(n<120?"0.3.29     /     FOX":n<177?"Шаг":n<223?"Рысь":n<292?"Галоп и разворот":n<330?"Прыжок вверх":n<360?"Прыжок вниз":"Остановка",font,text,20,645);
                     }
                     using(var pen=new Pen(Color.FromArgb(65,128,134,148))){
                         g.DrawLine(pen,640,0,640,800);
@@ -211,8 +211,5 @@ internal static class Showcase {
         return 0;
     }
 }
-
-
-
 
 

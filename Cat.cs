@@ -200,22 +200,22 @@ internal sealed partial class Cat
             Curve(g,Color.FromArgb((int)(220*curl),Fur(0x474950)),1.6f,-15,7,-9,12,-2,8,7,10);
             FurOval(g,0x26272c,6,9,7*curl,3*curl);
         }
-        g.TranslateTransform(15+extension-6*curl-2*strike,-12+nod-5*strike-6*scrollPose+curl*12.7f-inhale*.38f+bat*2+hit*2+wash*6+stalk*4+stretch*8);
+        g.TranslateTransform(15+extension-6*curl-2*strike,-12+nod+2.35f*tuck-5*strike-6*scrollPose+curl*12.7f-inhale*.38f+bat*2+hit*2+wash*6+stalk*4+stretch*8);
         if(gold) Oval(g,0,-10,-9,19,17);
         g.ScaleTransform(1.06f/(.84f+.16f*Math.Min(1,Math.Abs(turn)/.96f)),1.07f/(1-.35f*hunt));g.RotateTransform(-21*scrollPose+gaze*33*(1-curl)-curl*9+hit*9+wash*26+stretch*12);
         using(var h=new GraphicsPath())
         using(var coat=new SolidBrush(Fur(Coat))) {
-            h.AddBezier(-9,2,-9,-1,-8,-3,-9+ear*2*(1-curl),-12-curl*1.6f);
-            h.AddLine(-9+ear*2*(1-curl),-12-curl*1.6f,-2,-7);
-            h.AddLine(-2,-7,4-ear*(1-curl)+3*curl,-12-curl*1.6f);
-            h.AddLine(4-ear*(1-curl)+3*curl,-12-curl*1.6f,5+curl*2,-6);
+            h.AddBezier(-9,2,-9,-1,-8,-3,-9+ear*2*(1-curl)-4.5f*tuck,-12-curl*1.6f+3.4f*tuck);
+            h.AddLine(-9+ear*2*(1-curl)-4.5f*tuck,-12-curl*1.6f+3.4f*tuck,-2,-7);
+            h.AddLine(-2,-7,4-ear*(1-curl)+3*curl-4*tuck,-12-curl*1.6f+2.6f*tuck);
+            h.AddLine(4-ear*(1-curl)+3*curl-4*tuck,-12-curl*1.6f+2.6f*tuck,5+curl*2,-6);
             h.AddBezier(5+curl*2,-6,8,-4,7,-1,10-2*curl,0);
             h.AddBezier(10-2*curl,0,10-2*curl,2,8,2,8,4);
             h.AddBezier(8,4,7,7,2,5,-2,8);
             h.AddLine(-2,8,-9,2);
             g.FillPath(coat,h);
         }
-        using(var lining=new SolidBrush(Fur(0x383c43))) g.FillPolygon(lining,new[]{new PointF(-7.6f+ear*1.35f*(1-curl),-9-curl),new PointF(-3.5f,-6),new PointF(-6.5f,-4)});
+        using(var lining=new SolidBrush(Fur(0x383c43))) g.FillPolygon(lining,new[]{new PointF(-7.6f+ear*1.35f*(1-curl)-3.4f*tuck,-9-curl+2.2f*tuck),new PointF(-3.5f,-6),new PointF(-6.5f,-4)});
         if(Rest<.75f) {
             if(gold) Eye(g,3,-1.2f,2.85f,.8f*look*face); else FurOval(g,0xb6b9b1,3,-3,2.7f,2.1f);
             if(!gold) FurOval(g,Coat,4.7f,-3+gaze,.75f,1.8f);
@@ -234,7 +234,7 @@ internal sealed partial class Cat
         float fold=Smooth((progress-.16f)*4)*(1-Smooth((progress-.67f)*3));
         float span=16+6*lift-5*coil;
         float px=-side*span*.44f,py=4+depth*3+coil;
-        float hx=px+side*span,hy=py-10-depth*(span-5)+3*coil;
+        float hx=px+side*span,hy=py-10-depth*(span-5)+3*coil+1.6f*tuck;
         float wave=tail[4]+3*(float)Math.Sin(breath);
         float endX=px-side*16+wave*.72f-depth*(10+3*lift)-side*9*(1-back);
         float endY=py+depth*(11+5*lift)-5*(1-lift)-26*(1-back);
@@ -257,7 +257,7 @@ internal sealed partial class Cat
         FurOval(g,Coat,hx-9,hy-7,18,15);
         if(fox)g.FillEllipse(Plush.Nap,hx-9,hy-7,18,15);
         else using(var b=new SolidBrush(Fur(Coat))) for(int i=-1;i<=1;i+=2)
-            g.FillPolygon(b,new[]{new PointF(hx+i*9,hy),new PointF(hx+i*(9+coil)+ear,hy-13+2*push),new PointF(hx+i*1,hy-5)});
+            g.FillPolygon(b,new[]{new PointF(hx+i*9,hy),new PointF(hx+i*(9+coil)+ear,hy-13+2*push+3*tuck),new PointF(hx+i*1,hy-5)});
         FurOval(g,Coat,px-10-coil,py-12,20+2*coil,17);
         if(fox)g.FillEllipse(Plush.Nap,px-10-coil,py-12,20+2*coil,17);
         for(int i=-1;i<=1;i+=2) {
@@ -358,13 +358,13 @@ internal sealed partial class Cat
                 Curve(g,Fur(Coat),17,rump,-7,rump,-11,chin-side*7,-7,chin-side*5,crown+1);
             }
         }
-        g.TranslateTransform(chin,crown+(fox?0:nod));
+        g.TranslateTransform(chin,crown+nod+1.5f*tuck);
         float yaw3=side*.82f+look*.12f;
         g.RotateTransform(yaw3*6);
         if(fox){g.ScaleTransform(1.2f,1.1f);FoxHead(g,yaw3,0);return;}
         FurOval(g,Coat,-10.6f,-8.6f,21.2f,17.4f);
         using(var b=new SolidBrush(Fur(Coat))) for(int i=-1;i<=1;i+=2) {
-            g.FillPolygon(b,new[]{new PointF(i*9.8f,0),new PointF(i*9.7f+ear-yaw3,-14+i*yaw3),new PointF(i*1,-5)});
+            g.FillPolygon(b,new[]{new PointF(i*9.8f,0),new PointF(i*9.7f+ear-yaw3-3*yaw3*tuck,-14+i*yaw3+3*tuck),new PointF(i*1,-5)});
         }
         
         for(int i=-1;i<=1;i+=2) {
@@ -406,7 +406,7 @@ internal sealed partial class Cat
         float flip=turn<0?-1:1;
         float width=Math.Max(.04f,Math.Min(1,Math.Abs(turn)/.96f));
         width=.84f+.16f*width;
-        g.ScaleTransform(flip*width,1-.16f*Rest-.1f*stalk);
+        g.ScaleTransform(flip*width*(1-(Liquid?.17f:0)*Rest),1-(Liquid?-.12f:.16f)*Rest-.1f*stalk);
 
         if(Math.Abs(turn)<.56f && !waiting && hunt<.2f && (fox?Rest<.38f:Rest<.25f)) {
             g.Restore(state);state=g.Save();
@@ -431,4 +431,6 @@ internal sealed partial class Cat
         Light(g,m.Spot.Diameter*.5f,m.Spot.Tint,m.Spot.Power,m.Spot.Glow);
     }
 }
+
+
 

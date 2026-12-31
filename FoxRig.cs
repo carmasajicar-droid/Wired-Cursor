@@ -7,7 +7,7 @@ internal sealed partial class Cat {
     internal sealed class FoxRig {
         internal readonly PointF[] feet=new PointF[4],anchor=new PointF[4];
         internal readonly bool[] support=new bool[4];
-        internal float nod,pitch,balance,vertical,brake,cycle,air,dirX,dirY;
+        internal float gather,extend,view,sniff,dive,nod,pitch,balance,vertical,brake,cycle,air,dirX,dirY;
         internal float nodV,tailV,flipTime,watch,cooldown,leap=-1,flight,rearm,pace;
         internal int heading=1,sign,flips,up,down,turns,landings,tracks;
         internal bool sideJump;
@@ -115,6 +115,7 @@ internal sealed partial class Cat {
         float speed=travel/dt;
         Travel+=travel;
         f.pace=Approach(f.pace,speed,dt,.07f);
+        WindPose(f.pace,dt);
         fast=f.pace>(fast?235:295);
         gallop=Approach(gallop,fast && !jumping?1:0,dt,.085f);
         trot=Approach(trot,!jumping?Smooth((f.pace-48)/53)*(1-gallop):0,dt,.062f);
@@ -122,27 +123,35 @@ internal sealed partial class Cat {
         Rest=Approach(Rest,quiet>1.5f && f.pace<6 && !jumping?1:0,dt,.155f);
         wash=Approach(wash,quiet>.73f && quiet<1.17f && !jumping?1:0,dt,.1f);
         breath+=dt*(2.35f+run);SmokeTime+=dt*(1+.8*run+.65*lift-.68*Rest);
-        float stride=31+13*trot+32*gallop;
-        if(!jumping)f.cycle=(f.cycle+Math.Min(travel/stride,dt*7.7f))%1;
+        float stride=31+13*trot+52*gallop;
+        if(!jumping)f.cycle=(f.cycle+Math.Min(travel/stride,dt*(7.7f-3.85f*gallop)))%1;
         phase=f.cycle*6.2831853f;
-        f.air=gallop*Smooth((f.cycle-.72f)/.14f)*(1-Smooth((f.cycle-.86f)/.14f));
-        bounce=run*(.38f+.61f*trot)*(1-(float)Math.Cos(phase*2))+2.6f*f.air;
-        f.pitch=1.35f*gallop*(float)Math.Sin(phase)+coil*1.6f;
+        f.gather=gallop*Smooth(((float)Math.Cos(phase-.02f)+.2f)/1.2f);
+        f.extend=gallop*Smooth(((float)Math.Cos(phase-2.85f)+.28f)/1.28f);
+        // Keep the spine chord current even in the frontal projection.
+        float chord=22+2*f.extend-4.8f*f.gather+Math.Max(stretch,Math.Max(0,-scrollPose));
+        Span=Span==0?chord:Span+Limit(chord-Span,dt*113);
+        f.air=gallop*Smooth((f.cycle-.21f)/.14f)*(1-Smooth((f.cycle-.54f)/.12f));
+        f.view=Approach(f.view,Math.Max(Math.Abs(f.vertical),1-Math.Abs(turn)),dt,.032f);
+        f.sniff=Approach(f.sniff,quiet>.48f && quiet<1.12f && f.pace<24 && !waiting?1:0,dt,.09f);
+        f.dive=Approach(f.dive,attack?Smooth((progress-.48f)*2.1f)*(1-Smooth((f.leap-f.flight-.1f)*10)):0,dt,.035f);
+        bounce=run*(.38f+.61f*trot)*(1-(float)Math.Cos(phase*2))+5.4f*f.air;
+        f.pitch=2.55f*gallop*(float)Math.Sin(phase-.15f)+coil*1.6f;
         Spring(ref f.nod,ref f.nodV,.66f*bounce+.48f*run*(float)Math.Sin(phase)-f.pitch*.4f,29,.77f,dt);
         Spring(ref f.balance,ref f.tailV,Limit((turn-face)*4+vy/k*.011f+lift*5,7),17,.72f,dt);
         gaze=Approach(gaze,Limit(dy/60,.52f),dt,.105f);
-        ear=.25f*(float)Math.Sin(breath);
+        ear=.25f*(float)Math.Sin(breath)+f.sniff*1.6f*(float)Math.Sin(quiet*13);
         tail[4]=f.balance*.6f+2*hunt*(float)Math.Sin(AirTime*22);
         FoxFeet(m,k,stride,speed,jumping);
     }
     void FoxFeet(Motion m,float k,float stride,float speed,bool jumping){
         var f=brush;
         // Order RH, RF, LH, LF. Opposite pairs share phase in the trot.
-        float duty=.66f-.22f*trot-.4f*gallop;
+        float duty=.66f-.22f*trot-.47f*gallop;
         for(int i=0;i<4;i++){
             bool fore=(i&1)!=0;
             float offset=(i>=2?.5f:0)+(fore?.25f+.25f*trot:0);
-            float landingPhase=(fore?.39f:0)+(i>=2?.096f:0);
+            float landingPhase=(fore?.585f:0)+(i>=2?.057f:0);
             offset+=(landingPhase-offset)*gallop;
             float u=(f.cycle+2-offset)%1;
             float fly=Math.Max(0,(u-duty)/(1-duty));
@@ -150,6 +159,9 @@ internal sealed partial class Cat {
             float reach=stride*duty*.5f;
             float x=run*reach*(u<duty?1-2*u/duty:2*Smooth(fly)-1);
             float y=-run*arc*(4+2*trot+4*gallop);
+            float spread=f.extend-f.gather;
+            x+=(fore?1:-1)*spread*12;
+            y-=f.extend*13+f.gather*(fore?6:3);
             if(jumping){
                 x=fore?lift*9:-6*lift+9*Smooth(progress*3)*(1-Smooth((progress-.65f)*3));
                 y=fore?-lift*4:-lift*8;
@@ -175,8 +187,10 @@ internal sealed partial class Cat {
     void FoxPose(Graphics g){
         var f=brush;
         g.TranslateTransform(0,coil*3-lift*13+2.7f*hunt);
-        if((Math.Abs(f.vertical)>.41f || Math.Abs(turn)<.56f) && Rest<.35f && hunt<.2f){
-            FoxLongitudinal(g,f.vertical<-.41f,Math.Abs(f.vertical)>.41f?yaw:turn*1.35f);
+        if((f.view>.34f || Math.Abs(turn)<.4f) && Rest<.35f && hunt<.2f){
+            float depth=Smooth((f.view-.32f)/.58f);
+            float projected=turn*(1-depth)+yaw*depth;
+            FoxLongitudinal(g,f.vertical<-.34f,Limit(projected,.98f));
             return;
         }
         g.ScaleTransform(turn<0?-1:1,1-.16f*hunt);
@@ -186,17 +200,17 @@ internal sealed partial class Cat {
     void FoxLongitudinal(Graphics g,bool away,float side){
         float dir=away?-1:1;
         float z=(float)Math.Sqrt(1-side*side);
-        if(brush.leap<0)z*=Math.Max(.38f,Math.Abs(brush.vertical));
-        float span=18-4*coil+2*lift;
+        z*=.38f+.62f*Smooth((Math.Abs(brush.vertical)-.28f)/.56f);
+        float span=Span-3*z-3*coil+lift;
         float px=-side*span*.48f,py=-5-dir*z*span*.42f+coil-bounce;
         float sx=px+side*span,sy=py+dir*z*span*.78f-brush.pitch;
-        float hx=sx+side*6,hy=sy-6+dir*z*4+brush.nod;
+        float hx=sx+side*6,hy=sy-6+dir*z*4+brush.nod+1.5f*tuck;
         float push=Smooth(progress*9)*(1-Smooth((progress-.12f)*5));
         float fold=Smooth((progress-.1f)*4)*(1-Smooth((progress-.67f)*3));
         float reach=Smooth(progress*4)*(1-Smooth((progress-.74f)*4));
         if(brush.leap<0)push=fold=reach=0;
-        float tip=px-side*18-9+brush.balance;
-        BrushTail(g,px,py,px-side*9,py-dir*13,tip+6,py-dir*21,tip-4,py-dir*20+2*(float)Math.Sin(breath));
+        float tip=px-side*25-8*z+brush.balance;
+        BrushTail(g,px,py,px-side*9,py-dir*13*z,tip+6,py-dir*21*z,tip-4*z,py-dir*20*z+2*(float)Math.Sin(breath));
         for(int pass=0;pass<2;pass++){
             bool fore=away?pass==0:pass==1;
             for(int j=-1;j<=1;j+=2){
@@ -214,7 +228,7 @@ internal sealed partial class Cat {
             if(pass==0){
                 Curve(g,C(Ginger),16,px,py,px,py-4,sx,sy-4,sx,sy);
                 if(away){
-                    for(int i=-1;i<=1;i+=2)FeltEar(g,hx+i*6,hy-5,i,false);
+                    for(int i=-1;i<=1;i+=2)FeltEar(g,hx+i*6,hy-5+2*tuck,i,false);
                     Oval(g,Ginger,hx-10,hy-8,20,16);
                     g.FillEllipse(Plush.Nap,hx-10,hy-8,20,16);
                 }
@@ -227,6 +241,8 @@ internal sealed partial class Cat {
         }
     }
 }
+
+
 
 
 

@@ -52,13 +52,14 @@ internal sealed partial class SmokeArt
             var bits=tile.LockBits(new Rectangle(0,0,W,H),ImageLockMode.ReadWrite,tile.PixelFormat);
             try {
                 Marshal.Copy(bits.Scan0,source,0,source.Length);
-                if(Fire!=0) Burn(cat); else if(Black) Condense(cat,dt); else Evolve(cat,dt);
+                if(Ink)InkField(cat,dt);else if(Fire!=0) Burn(cat); else if(Black) Condense(cat,dt); else Evolve(cat,dt);
 
                 Marshal.Copy(output,0,bits.Scan0,output.Length);
             } finally {tile.UnlockBits(bits);}
             if(Fire>0 && Fire!=4)PaintFace(cat);
             var swap=v.previous;v.previous=v.next;v.next=swap;
         }
+
         var filter=g.InterpolationMode;
         if(Fire==4){
             var state=g.Save();
@@ -151,14 +152,21 @@ internal sealed partial class SmokeArt
             float density=old+born*mix*(1-old);
             float fade=Sat(Math.Min(Math.Min(x,W-1-x),Math.Min(y,H-1-y))/18f);
             v.next[i]=density*fade;
-            float opacity=Sat((density*1.12f)*(.93f+.20f*billow+.15f*ridge))*fade;
+            float ribbon=1/(1+84*(curl+.22f*a)*(curl+.22f*a));
+            float filament=1/(1+115*(billow-.35f*b)*(billow-.35f*b));
+            float opacity=Sat(density*(1.19f*ribbon+.86f*filament+.22f*ridge+.055f))*fade*.84f;
+
             float rim=Sat(1-(Alpha(i-3)+Alpha(i+3)+Alpha(i-3*W)+Alpha(i+3*W))/1020f);
             int tone=(int)(17+48*ridge+18*a+51*rim+33*(1-density));
             tone=Math.Max(13,Math.Min(170,tone));
             if((source[i]&255)>104) {tone=204;opacity=.93f;}
             int alpha=(int)(opacity*244);
+            if(x==X && y==Y-10)Center=alpha;
             output[i]=(alpha<<24)|((tone*alpha/255)<<16)|(((tone+7)*alpha/255)<<8)|((tone+18)*alpha/255);
         }
     }
 }
+
+
+
 

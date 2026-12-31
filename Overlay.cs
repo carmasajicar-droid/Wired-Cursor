@@ -109,7 +109,7 @@ internal sealed class Overlay : NativeWindow, IDisposable
     protected override void WndProc(ref Message m) {
         switch(m.Msg) {
             case 0x8051:
-                if(pulse!=null)try{Frame();}catch(Exception e){Metrics.Error(e);Hide();quit();}finally{pulse.Ack();}
+                if(pulse!=null)try{pulse.Ack();Frame();}catch(Exception e){Metrics.Error(e);Hide();quit();}
                 return;
             case 0x84: m.Result=new IntPtr(-1); return; // HTTRANSPARENT
             case 0x21: m.Result=new IntPtr(3); return;  // MA_NOACTIVATE
@@ -137,3 +137,4 @@ internal sealed class Overlay : NativeWindow, IDisposable
         surface.Dispose();
     }
 }
+

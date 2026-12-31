@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Wired Cursor")]
 [assembly: AssemblyDescription("Wired Cursor · Black Smoke · Ink Cat · Smoke Spirit · FOX · FIRE FOX")]
-[assembly: AssemblyVersion("0.3.26.0")]
+[assembly: AssemblyVersion("0.3.29.0")]
 
 internal sealed class TrayApp : ApplicationContext
 {
@@ -21,7 +21,7 @@ internal sealed class TrayApp : ApplicationContext
         string prefs=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"WiredCursor.pet");
         settings.Preferences(prefs,false);
         window.Start();
-        menu.Items.Add(new ToolStripMenuItem("Wired Cursor   ·   0.3.26"){Enabled=false});
+        menu.Items.Add(new ToolStripMenuItem("Wired Cursor   ·   0.3.29"){Enabled=false});
         pause.Click+=delegate {Toggle();};
         menu.Items.Add(pause);
         menu.Items.Add(new ToolStripSeparator());
@@ -74,6 +74,8 @@ internal sealed class TrayApp : ApplicationContext
     static int Main(string[] args) {
         AppDomain.CurrentDomain.UnhandledException+=delegate(object src,UnhandledExceptionEventArgs err){if(err.ExceptionObject is Exception)Metrics.Error((Exception)err.ExceptionObject);};
         if(args.Length!=0) {
+            if(args.Length==1 && args[0]=="--effects")try{return Showcase.Effects();}catch(Exception e){Metrics.Error(e);return 95;}
+            if(args.Length==1 && args[0]=="--beta")try{return Showcase.Beta();}catch(Exception e){Metrics.Error(e);return 94;}
             if(args.Length==1 && args[0]=="--gaits")try{return Showcase.Gaits();}catch(Exception e){Metrics.Error(e);return 80;}
             if(args.Length==1 && args[0]=="--flames")try{return Showcase.Flames();}catch(Exception e){Metrics.Error(e);return 34;}
             if(args.Length==1 && args[0]=="--showcase")try{return Showcase.Run();}catch(Exception e){Metrics.Error(e);return 33;}
@@ -103,4 +105,6 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 }
+
+
 

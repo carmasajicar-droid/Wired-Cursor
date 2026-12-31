@@ -58,14 +58,14 @@ internal sealed partial class SmokeArt {
             if(Alpha(i)>205 && ((source[i]>>16)&255)<42)rgb=0x29121a;
             output[i]=((int)(255*alpha)<<24)|Mix(0,rgb,alpha);
         }
-        if(pixel)Pixelate(ramp,c);
+        Ripple(); Mist(t); if(pixel)Pixelate(ramp,c);
     }
     void PaintFace(Cat c){
         using(var warm=new SolidBrush(Color.FromArgb(255,52,24,28))){
             for(int j=0;j<c.eyeCount;j++){
                 PointF p=c.eyes[j];
-                mask.FillEllipse(warm,p.X-3.6f,p.Y-3.9f,7.2f,7.8f);
-                mask.FillEllipse(Brushes.Ivory,p.X-2,p.Y-2.6f,2.4f,2.4f);
+                mask.FillEllipse(warm,p.X-3.9f,p.Y-2.65f,7.8f,5.3f);
+                using(var lid=new Pen(warm,1.35f))mask.DrawBezier(lid,p.X-4,p.Y-2.3f,p.X-1,p.Y-1,p.X+1,p.Y-1,p.X+4,p.Y-2.3f);
             }
             if(!c.muzzle.IsEmpty)mask.FillEllipse(warm,c.muzzle.X-3,c.muzzle.Y-2,6,4.7f);
         }
@@ -78,16 +78,17 @@ internal sealed partial class SmokeArt {
         }
         // Keep the 252-wide grid centred. Quantize landmarks independently.
         for(int y=0;y<PH;y++)for(int x=0;x<PW;x++){
-            int count=0,hot=0,gold=0,dark=0;
+            int fog=0,count=0,hot=0,gold=0,dark=0;
             for(int j=0;j<Cell;j++)for(int k=0;k<Cell;k++){
                 int p=output[(y*Cell+j)*W+x*Cell+k+2];
-                if((uint)p>>24<128)continue;
+                if((uint)p>>24<128){fog+=(int)((uint)p>>24);continue;}
                 count++;
                 if((p&0xffffff)==0x29121a)dark++;
                 else if((p&255)>90)hot++;
                 else if(((p>>8)&255)>130)gold++;
             }
-            cells[y*PW+x]=count<17?0:unchecked((int)0xff000000)|
+            int haze=fog/(Cell*Cell);
+            cells[y*PW+x]=count<17?((haze<<24)|Mix(0,0x928998,haze/255f)):unchecked((int)0xff000000)|
                 (dark>=6?0x29121a:hot*2>=count?ramp[2]:(gold+hot)*2>=count?ramp[1]:ramp[0]);
         }
         for(int j=-1;j<c.eyeCount;j++){
@@ -102,37 +103,58 @@ internal sealed partial class SmokeArt {
     }
 }
 internal sealed class Drops {
-    struct Drop {internal float X,Y,U,V,Age,R;}
+    static readonly PointF[][] marks=Build();
+    static PointF[][] Build(){
+        var rng=new Random(731);var paths=new PointF[16][];
+        for(int i=0;i<paths.Length;i++){
+            var p=paths[i]=new PointF[32];
+            for(int j=0;j<p.Length;j++){
+                double a=j*Math.PI/16,r=.77+.16*Math.Sin(a*(3+i%3)+i)+rng.NextDouble()*.25;
+                r+=.12*Math.Cos(2*a+i*.6);
+                p[j]=new PointF((float)(r*Math.Cos(a)),(float)(r*Math.Sin(a)));
+            }
+        }
+        return paths;
+    }
+    struct Drop {internal int Shape;internal float X,Y,V,Age,R;}
     readonly Drop[] list=new Drop[18];
-    int next;float delay;
+    int next,shape;float delay;
     internal void Clear(){Array.Clear(list,0,list.Length);}
     internal bool Step(Motion m,float dt) {
         if(!m.Ink){Clear();return false;}
         bool active=false;delay-=dt;
         float k=m.Scale*m.CatFactor;
         if(delay<=0 && (m.Scatter>.27f || m.Cat.leftPaw+m.Cat.rightPaw+m.Cat.startle>.2f)){
-            delay=.052f;
+            delay=.081f;
             float dir=m.Cat.WakeDirection;
-            list[next]=new Drop{X=m.Cat.Position.X-8*k*dir,Y=m.Cat.Position.Y+5*k,U=k*((next%3-1)*32-80*dir),V=-k*(30+next%4*17),R=k*(1+next%3*.55f)};
+            list[next]=new Drop{Shape=shape++ & 15,X=m.Cat.Position.X-8*k*dir,Y=m.Cat.Position.Y+5*k,V=k*(6+next%4*3),R=k*(1+next%3*.55f)};
             next=(next+1)%list.Length;
         }
         for(int i=0;i<list.Length;i++){
             if(list[i].R==0)continue;
             active=true;list[i].Age+=dt;
-            if(list[i].Age>.48f){list[i].R=0;continue;}
-            if(list[i].Age<.21f){list[i].X+=list[i].U*dt;list[i].Y+=list[i].V*dt;list[i].V+=620*k*dt;}
+            if(list[i].Age>.75f){list[i].R=0;continue;}
+            list[i].Y+=list[i].V*dt;list[i].V+=56*k*dt;
         }
         return active;
     }
     internal void Draw(Graphics g){
         foreach(var p in list)if(p.R>0){
-            float w=p.Age<.21f?p.R:p.R*1.65f;
-            using(var b=new SolidBrush(Color.FromArgb((int)(220*(1-p.Age/.48f)),0,0,0)))
-                g.FillEllipse(b,p.X-w,p.Y-p.R,2*w,2*p.R);
+            var state=g.Save();
+            g.TranslateTransform(p.X,p.Y);
+            
+            float w=p.R*(.84f+1.14f*(float)Math.Sqrt(p.Age));
+            g.ScaleTransform(w,w*(1.04f+.57f*p.Age));
+            using(var b=new SolidBrush(Color.FromArgb((int)(252*(1-p.Age*p.Age/.5625f)),0,0,0))){
+                g.FillClosedCurve(b,marks[p.Shape]);
+                g.FillEllipse(b,1.27f,-.5f,.39f,.39f);
+                g.FillEllipse(b,-.78f,1.2f,.25f,.25f);
+            }
+            g.Restore(state);
         }
     }
     internal void Expand(ref float l,ref float r,ref float t,ref float b){
-        foreach(var p in list)if(p.R>0){l=Math.Min(l,p.X-2*p.R);r=Math.Max(r,p.X+2*p.R);t=Math.Min(t,p.Y-2*p.R);b=Math.Max(b,p.Y+2*p.R);}
+        foreach(var p in list)if(p.R>0){l=Math.Min(l,p.X-5*p.R);r=Math.Max(r,p.X+5*p.R);t=Math.Min(t,p.Y-5*p.R);b=Math.Max(b,p.Y+5*p.R);}
     }
 }
 
@@ -159,4 +181,93 @@ internal sealed partial class Cat {
     }
 }
 
+
+
+internal sealed partial class SmokeArt {
+    internal bool Ink;
+    internal int Center;
+    // Merge overlapping deposits in a small density atlas around the pose.
+    void InkField(Cat cat,float dt){
+        var field=vapor.emitter;
+        float t=(float)cat.SmokeTime;
+        Array.Clear(output,0,output.Length);
+        for(int i=4*W;i<W*(H-4);i++)
+            field[i]=(Alpha(i)*4+Alpha(i-3)+Alpha(i+3)+Alpha(i-3*W)+Alpha(i+3*W))/2040f;
+        // Gravity is screen vertical. Never advect from a neighbouring column.
+        float decay=(float)Math.Exp(-dt*21);
+        for(int x=6;x<W-6;x++){
+            float pulse=.5f+.5f*(float)Math.Sin(x*.37+t*3.1+1.6*Math.Sin(x*.17-t));
+            float depth=(2+7*pulse*pulse)*(1-.77f*cat.Rest);
+            for(int y=10;y<H-6;y++){
+                int i=y*W+x;
+                float core=field[i];
+                if(core+field[i-3*W]+field[i-6*W]+field[i-9*W]+vapor.previous[i]<.01f){vapor.next[i]=0;continue;}
+                float falling=Sample(field,x,y-depth);
+                float mid=Sample(field,x,y-depth*.5f);
+                float old=Sample(vapor.previous,x,y-dt*42)*decay;
+                float mass=Math.Max(core,Math.Max(.64f*mid,.47f*falling));
+                mass=Math.Max(mass,Math.Min(old,core+mid+falling));
+                vapor.next[i]=mass;
+            float opacity=Soft((mass-.205f)*5.8f);
+            output[i]=(int)(opacity*255)<<24;
+            if((source[i]&255)>92)output[i]=source[i];
+        }
+    }
+
+    }
+    // Stratify the current silhouette by occupied columns, including the tail.
+    readonly int[] tops=new int[W],columns=new int[W];
+    void Mist(float t){
+        int count=0;
+        for(int x=4;x<W-4;x++){
+            int y=8;
+            while(y<H-8 && ((uint)output[y*W+x]>>24)<135)y++;
+            if(y>=H-8)continue;
+            tops[x]=y;columns[count++]=x;
+            // Paired light/shade bands suggest moving air outside the flame.
+            for(int h=1;h<=Math.Min(y,24);h++){
+                int i=(y-h)*W+x;
+                if(output[i]!=0)continue;
+                float phase=waveX[x]*2+waveY[y-h]+h*.42f;
+                float ripple=(float)Math.Sin(phase)*(1-h/24f);
+                int a=(int)(Math.Abs(ripple)*34);
+                output[i]=(a<<24)|Mix(0,ripple>0?0xffeed9:0x493844,a/255f);
+            }
+        }
+        if(count==0)return;
+        for(int j=0;j<8;j++){
+            float phase=t*(.72f+.043f*(j%3))+j*.618f;
+            float age=phase-(float)Math.Floor(phase);
+            int x=columns[(int)((j+.5f)*count/8)];
+            float r=6+age*12;
+            float u=x+age*(8*(float)Math.Sin(t*2+j)-vapor.windX*23),v=tops[x]-age*36;
+            for(int l=0;l<3;l++){
+                float angle=t*1.9f+l*2.094f+j;
+                int cx=(int)(u+r*.53*Math.Cos(angle)),cy=(int)(v+r*.39*Math.Sin(angle));
+                float strength=42*(float)Math.Sin(age*Math.PI);
+                int radius=(int)r;
+                for(int yy=Math.Max(0,cy-radius);yy<=Math.Min(H-1,cy+radius);yy++)
+                for(int xx=Math.Max(0,cx-radius);xx<=Math.Min(W-1,cx+radius);xx++){
+                    int i=yy*W+xx,old=(int)((uint)output[i]>>24);
+                    if(old>=120)continue;
+                    float q=1-((xx-cx)*(xx-cx)+1.2f*(yy-cy)*(yy-cy))/(r*r);
+                    if(q<=0)continue;
+                    int a=Math.Min(120,old+(int)(strength*q*q));
+                    output[i]=(a<<24)|Mix(0,0x8e8793,a/255f);
+                }
+            }
+        }
+    }
+    void Ripple(){
+        for(int y=8;y<H-12;y++)for(int x=4;x<W-4;x++){
+            int i=y*W+x;
+            if(output[i]!=0 || output[i+W*8]==0)continue;
+            int k=i+W*(4+(int)(3*waveX[x]))+(int)(waveY[y]*3);
+            int p=output[k];
+            if(p==0)continue;
+            int a=(int)(48+26*waveY[y]);
+            output[i]=(a<<24)|Mix(0,p&0xffffff,a/255f);
+        }
+    }
+}
 

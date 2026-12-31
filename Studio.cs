@@ -354,7 +354,7 @@ static class Studio {
                 var cable=new Cable(m,desk);
                 string title;
                 if(settings.Fox) {
-                    if(m.Cat==null || m.Fox==null || m.Tip!=tip || m.Fox.Count>11 || settings.Laser)return 26;
+                    if(m.Cat==null || m.Fox==null || m.Tip!=tip || m.Fox.Count>26 || settings.Laser)return 26;
                     if(m.Fox.Count>0)prints++;
                     var pet=m.Cat;
                     if(pet.scrollPose<-.7f)bows++;
@@ -409,3 +409,4 @@ static class Studio {
         return walk>0 && run>0 && up>0 && down>0 && hunt>0 && attack>0 && pounces==1 && prints>0?0:29;
     }
 }
+

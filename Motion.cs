@@ -30,7 +30,7 @@ internal sealed class Motion
         float target=settings.CatPercent/100f;
         CatFactor=Cat==null && Fox==null?target:Ease(CatFactor,target,Clamp(dt,.001f,.04f),.085f);
         Active|=(settings.Laser || settings.Fox) && CatFactor!=target;
-        if(settings.Fox && Fox==null)Fox=new Fox();
+        if(settings.Fox && (Fox==null || Fox.Fire!=Fire))Fox=new Fox{Fire=Fire};
         UpdateCat(true,desk,dt);
         Active|=InkTrail.Step(this,dt);
         if(settings.Fox) {
@@ -103,4 +103,5 @@ internal sealed class Motion
                side!=target || Scale!=requested || offsetX!=wantX || offsetY!=wantY;
     }
 }
+
 

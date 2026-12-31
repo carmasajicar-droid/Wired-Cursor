@@ -6,6 +6,11 @@ internal sealed partial class Cat
 {
     // Anatomical dimensions are shared with rendering and stance IK.
     const float KittenScale=.68f,Ground=12,Fore=9,Rear=-10;
+    internal float tuck;
+    void WindPose(float speed,float dt){
+        float target=waiting?0:Smooth((speed-138)/255);
+        tuck=Approach(tuck,target,dt,target>tuck?.087f:.17f);
+    }
     float playClock,bat,wiggle,burst,wait;
     internal float Bat {get{return bat;}}
     readonly Random variation=new Random();
@@ -212,6 +217,7 @@ internal sealed partial class Cat
         float cap=Math.Min(1,12500*s/Math.Max(1,Length(ax,ay)));
         vx+=ax*cap*dt;vy+=ay*cap*dt;
         float speed=Length(vx,vy)/s;
+        WindPose(speed,dt);
         if(speed>1350) {vx*=1350/speed;vy*=1350/speed;}
         PointF prev=Position;
         Position=new PointF(prev.X+vx*dt,prev.Y+vy*dt);
@@ -296,4 +302,5 @@ internal sealed partial class Cat
         return new PointF(feet[i].X+reach,feet[i].Y-lift-5*bend*gallop);
     }
 }
+
 

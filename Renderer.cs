@@ -6,6 +6,7 @@ internal sealed class Renderer : IDisposable
 {
     
     SmokeArt spirit;
+    internal int Center {get{return spirit==null?-1:spirit.Center;}}
     readonly DustStrip dust=new DustStrip();
     public void Draw(Graphics g, Motion m, Cable cable,Desktop desktop=null) {
         var state=g.Save();
@@ -13,11 +14,11 @@ internal sealed class Renderer : IDisposable
         g.SmoothingMode=SmoothingMode.AntiAlias;
         g.InterpolationMode=InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode=PixelOffsetMode.HighQuality;
-        bool vapor=m.Spirit || m.Black || m.Fire>0;
-        if(spirit!=null && (!vapor || spirit.Black!=m.Black || spirit.Fire!=m.Fire)) {spirit.Dispose();spirit=null;}
+        bool vapor=m.Ink || m.Spirit || m.Black || m.Fire>0;
+        if(spirit!=null && (!vapor || spirit.Ink!=m.Ink || spirit.Black!=m.Black || spirit.Fire!=m.Fire)) {spirit.Dispose();spirit=null;}
         if(m.Fox!=null)m.Fox.Draw(g);
         if(m.Cat!=null) {
-            if(vapor && spirit==null) spirit=new SmokeArt(true){Black=m.Black,Fire=m.Fire};
+            if(vapor && spirit==null) spirit=new SmokeArt(true){Black=m.Black,Fire=m.Fire,Ink=m.Ink};
             if(m.Ink)m.InkTrail.Draw(g);
             m.Cat.Draw(g,m,cable,dust,spirit);
         }
@@ -77,3 +78,4 @@ internal sealed class DustStrip : IDisposable {
     }
     public void Dispose() {strip.Dispose();}
 }
+

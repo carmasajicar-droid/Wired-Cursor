@@ -5,11 +5,12 @@ using System.Drawing.Drawing2D;
 // Footprints follow the shared rig, never the laser or the pointer.
 internal sealed class Fox {
     struct Print {internal float X,Y,Angle,Life,Size;}
-    readonly Print[] prints=new Print[11];
+    readonly Print[] prints=new Print[26];
     int next;
+    internal int Fire;
     internal int Count {get;private set;}
     internal void Contact(PointF at,float angle,float k) {
-        prints[next]=new Print{X=at.X,Y=at.Y,Angle=angle,Life=.645f,Size=k};
+        prints[next]=new Print{X=at.X,Y=at.Y,Angle=angle,Life=Fire==0?.79f:1.29f,Size=k};
         next=(next+1)%prints.Length;
     }
     internal bool Step(Motion m,float dt) {
@@ -19,15 +20,41 @@ internal sealed class Fox {
     }
     internal void Expand(ref float l,ref float r,ref float t,ref float b) {
         foreach(var p in prints)if(p.Life>0){
-            float a=8*p.Size;
+            float a=10*p.Size;
             l=Math.Min(l,p.X-a);r=Math.Max(r,p.X+a);
             t=Math.Min(t,p.Y-a);b=Math.Max(b,p.Y+a);
         }
     }
     internal void Draw(Graphics g) {
         foreach(var p in prints) if(p.Life>0) {
+            if(Fire==4){
+                var state=g.Save();
+                g.SmoothingMode=SmoothingMode.None;
+                float grid=p.Size*3.5f;
+                g.TranslateTransform((float)Math.Round(p.X/grid)*grid,(float)Math.Round(p.Y/grid)*grid);
+                g.RotateTransform(90*(float)Math.Round(p.Angle/90));
+                g.ScaleTransform(grid,grid);
+                float life=p.Life/1.29f;
+                using(var b=new SolidBrush(Color.FromArgb((int)(210*life*life),235,(int)(65+150*life),33))){
+                    g.FillRectangle(b,-1,0,2,1);
+                    g.FillRectangle(b,-2,-1,1,1);
+                    g.FillRectangle(b,1,-1,1,1);
+                    g.FillRectangle(b,0,-2,1,1);
+                }
+                g.Restore(state);continue;
+            }
             var save=g.Save();g.TranslateTransform(p.X,p.Y);g.RotateTransform(p.Angle);g.ScaleTransform(p.Size,p.Size);
-            using(var b=new SolidBrush(Color.FromArgb((int)(86*p.Life/.645f),211,105,46))) {
+            float t=p.Life/(Fire==0?.79f:1.29f);
+            Color tint=Color.FromArgb((int)(80*t),211,105,46);
+            if(Fire!=0){
+                Color hot=Fire==3?Color.FromArgb(95,235,255):Fire==2?Color.FromArgb(255,131,41):Color.FromArgb(255,218,87);
+                Color cool=Fire==3?Color.FromArgb(33,67,180):Color.FromArgb(160,46,19);
+                float blend=t*t*t;
+                tint=Color.FromArgb((int)(180*t*t),(int)(cool.R+(hot.R-cool.R)*blend),(int)(cool.G+(hot.G-cool.G)*blend),(int)(cool.B+(hot.B-cool.B)*blend));
+                using(var halo=new SolidBrush(Color.FromArgb((int)(63*blend),hot)))g.FillEllipse(halo,-6,-6,12,11);
+                using(var core=new SolidBrush(Color.FromArgb((int)(240*blend),255,242,202)))g.FillEllipse(core,-2,0,4,3);
+            }
+            using(var b=new SolidBrush(tint)) {
                 g.FillEllipse(b,-2.8f,-.5f,5.6f,4);
                 for(int i=-1;i<=1;i++)g.FillEllipse(b,i*2.7f-1.1f,-4.5f+Math.Abs(i),2.2f,2.7f);
             }
@@ -73,8 +100,8 @@ internal sealed partial class Cat {
             }
         }
     }
-    void FeltEar(Graphics g,float x,float y,float facing,bool inner) {
-        var saved=g.Save();g.TranslateTransform(x,y);g.ScaleTransform(facing,1);
+    void FeltEar(Graphics g,float x,float y,float facing,bool inner,float sweep=0) {
+        var saved=g.Save();g.TranslateTransform(x,y);g.RotateTransform(-sweep*34);g.ScaleTransform(facing,1);
         using(var path=new GraphicsPath()) {
             path.AddBezier(-5,1,-4,-1,1,-9,3,-7);
             path.AddBezier(3,-7,4.6f,-6,4,0,3,4);
@@ -105,11 +132,12 @@ internal sealed partial class Cat {
         if(attack){toe+=(fore?13:-9)*lift;y-=7*lift;}
         y-=startle*6;toe+=startle*(fore?4:-4);
         // Solve shoulder/elbow/carpus or pelvis/stifle/hock, then the short distal segment.
-        float heel=toe-(fore?1.5f:3.3f),hy=y-(fore?4.8f:5.8f);
+        float ankle=(fore?1.5f:3.3f)*(1-brush.extend)+(fore?4.5f:-5.5f)*brush.extend;
+        float heel=toe-ankle,hy=y-(float)Math.Sqrt((fore?25:45)-ankle*ankle);
         float dx=heel-root,dy=hy-height;
         float d=Math.Max(.01f,Length(dx,dy)),bone=fore?8.1f:8.6f;
         float scale=Math.Min(1,1.99f*bone/d);
-        if(scale<1 && slap==0){toe+=dx*(scale-1);y+=dy*(scale-1);heel=root+dx*scale;hy=height+dy*scale;}
+        if(scale<1){toe+=dx*(scale-1);y+=dy*(scale-1);heel=root+dx*scale;hy=height+dy*scale;}
         float bend=(fore?-1:1)*Math.Min(5.5f,(float)Math.Sqrt(Math.Max(0,bone*bone-.25f*d*d)));
         float kx=(root+heel)*.5f+dy*bend/d,ky=(height+hy)*.5f-dx*bend/d;
         Color fur=C(near?Ginger:Chestnut),sock=C(near?0x884022:0x63321e);
@@ -123,25 +151,25 @@ internal sealed partial class Cat {
         g.TranslateTransform(0,fold*3);
         g.ScaleTransform(1-.65f*fold,1-.56f*fold);
         float bow=Math.Max(stretch,Math.Max(0,-scrollPose));
-        float flex=gallop*(float)Math.Cos(phase-.85f);
+        float flex=(Span-22-bow)*.5f;
         float pitch=trot*(float)Math.Sin(phase)*.78f+brush.pitch;
         float hip=-11-flex,shoulder=11+flex+bow;
-        float rump=-7+pitch-bounce-3*bow+1.8f*flex+2*hunt;
+        float rump=-7+pitch-bounce-3*bow-.6f*brush.gather+2*hunt;
         float chest=-6-pitch-bounce+11*bow+3*stalk+2*hunt;
-        Span=shoulder-hip;
-        float neck=shoulder+8+bat,head=chest+brush.nod-9-5*scrollPose*(scrollPose>0?1:0)+4*bow+wash*6;
+
+        float neck=shoulder+8+bat+brush.gather*2,head=chest+.45f*brush.nod-9+2.35f*tuck+brush.sniff*(3+(float)Math.Sin(quiet*22))+brush.dive*7-5*scrollPose*(scrollPose>0?1:0)+4*bow+wash*6;
         float wave=brush.balance+2*(float)Math.Sin(breath)+tail[4]*.45f;
-        float end=-39+pitch+wave*.4f+3*bow;
-        float drop=1+wave-pitch-8*gallop+5*bow+hunt*3*(float)Math.Sin(AirTime*22);
-        BrushTail(g,hip,rump-2,hip-10,rump-6,end+10,drop+6,end,drop);
+        float end=hip-28+pitch*.45f+wave*.4f+3*bow;
+        float drop=1+wave-pitch-8*gallop-6*brush.extend+5*bow+hunt*3*(float)Math.Sin(AirTime*22);
+        BrushTail(g,hip,rump-2,hip-10,rump-6+5*brush.extend,end+10,drop+6-6*brush.extend,end,drop);
         VixenLeg(g,false,false,hip,rump,bow);
         VixenLeg(g,true,false,shoulder,chest,bow);
         using(var body=new GraphicsPath()) {
-            body.AddBezier(hip-5,rump,hip-7,rump-14+flex*2,1,(chest+rump)*.5f-6,shoulder,chest-7);
+            body.AddBezier(hip-5,rump,hip-7,rump-14+flex*2,1,(chest+rump)*.5f-6-10*brush.gather,shoulder,chest-7);
             body.AddBezier(shoulder,chest-7,shoulder+5,chest-9,neck-6,head-4,neck,head-4);
             body.AddLine(neck,head-4,neck+2,head+5);
             body.AddBezier(neck+2,head+5,shoulder+5,chest+10,shoulder,chest+8,shoulder-5,chest+6);
-            body.AddBezier(shoulder-5,chest+6,-7,chest+6,hip-3,rump+9,hip-5,rump);
+            body.AddBezier(shoulder-5,chest+6,-7,chest+6-8*brush.gather,hip-3,rump+9,hip-5,rump);
             Plush.Stuff(g,body,0xffac55,0xc65822);
             Plush.Seam(g,hip-3,rump-4,hip,rump-10,0,chest-5,shoulder-2,chest-5);
         }
@@ -168,7 +196,7 @@ internal sealed partial class Cat {
             FoxHead(g,.84f*(1-fold),Smooth((fold-.4f)*2));
             g.Restore(saved);return;
         }
-        g.RotateTransform(gaze*19-17*Math.Max(0,scrollPose)+wash*24-12*bow);
+        g.RotateTransform(35*brush.dive+brush.sniff*12+gaze*19-17*Math.Max(0,scrollPose)+wash*24-12*bow);
         g.ScaleTransform(1.02f,.99f+.22f*hunt);
         FoxProfile(g);g.Restore(saved);
     }
@@ -207,8 +235,8 @@ internal sealed partial class Cat {
         }
     }
     void FoxProfile(Graphics g) {
-        FeltEar(g,2-ear,-5,1,false);
-        FeltEar(g,-5+ear,-5,-1,true);
+        FeltEar(g,2-ear,-5,1,false,tuck);
+        FeltEar(g,-5+ear,-5,-1,true,tuck);
         using(var faceShape=new GraphicsPath())
         using(var bib=new GraphicsPath()) {
             faceShape.AddBezier(-10,1,-11,-10,2,-12,7,-4);
@@ -254,7 +282,7 @@ internal sealed partial class Cat {
     void FoxHead(Graphics g,float yaw3,float shut) {
         float nose=5.8f*yaw3;
         for(int i=-1;i<=1;i+=2)
-            FeltEar(g,i*6.7f-yaw3,-6+ear*.5f+i*yaw3,i,true);
+            FeltEar(g,i*6.7f-yaw3,-6+ear*.5f+i*yaw3+2*tuck,i,true,tuck*yaw3);
         using(var cheek=new GraphicsPath()) {
             cheek.AddBezier(-11,0,-11,-13,11,-13,11,0);
             cheek.AddBezier(11,0,11,6,nose+5,9,nose,9);
@@ -306,8 +334,13 @@ internal sealed partial class Cat {
                 g.FillPath(ivory,cap);
             }
         }
+        BrushTail(g,-13,1,-18,17,5,16,12,6);
         g.Restore(saved);
     }
 }
+
+
+
+
 
 
