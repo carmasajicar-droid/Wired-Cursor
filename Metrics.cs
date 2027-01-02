@@ -73,6 +73,7 @@ internal sealed class Pulse:IDisposable {
     volatile bool stopped;
     volatile int rate=120;
     int pending;
+    internal static bool Reserve(ref int slot){return Interlocked.Exchange(ref slot,1)==0;}
     internal void Ack(){Interlocked.Exchange(ref pending,0);}
     internal int Rate {get{return rate;}set{rate=value;}}
     internal Pulse(IntPtr h){target=h;worker=new Thread(Run){IsBackground=true};worker.Start();}
@@ -89,10 +90,12 @@ internal sealed class Pulse:IDisposable {
                 if(timer==IntPtr.Zero || !SetWaitableTimer(timer,ref due,0,IntPtr.Zero,IntPtr.Zero,false))
                     Thread.Sleep(Math.Max(1,1000/hz));
                 else WaitForSingleObject(timer,250);
-                if(!stopped && Interlocked.Exchange(ref pending,1)==0 && !PostMessage(target,0x8051,IntPtr.Zero,IntPtr.Zero))Ack();
+                if(!stopped && Reserve(ref pending) && !PostMessage(target,0x8051,IntPtr.Zero,IntPtr.Zero))Ack();
             }
         }finally{if(timer!=IntPtr.Zero)CloseHandle(timer);}
     }
     public void Dispose(){stopped=true;worker.Join();}
 }
+
+
 

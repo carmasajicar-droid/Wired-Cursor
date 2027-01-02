@@ -105,16 +105,27 @@ internal static class Native
         if(!GetMonitorInfo(MonitorFromPoint(Point.Empty,1),ref info)) throw new InvalidOperationException();
         return new Size(info.Full.Right-info.Full.Left,info.Full.Bottom-info.Full.Top);
     }
-    internal static bool FullScreen() {
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int Style(IntPtr h,int index);
+    internal static bool Covers(Rect r,Rect full,bool zoomed,int style){
+        const int Caption=0x00c00000;
+        if(zoomed && (style&Caption)==Caption)return false;
+        return r.Left<=full.Left && r.Top<=full.Top && r.Right>=full.Right && r.Bottom>=full.Bottom;
+    }
+    internal static bool FullScreen(out bool taskbar) {
+        taskbar=false;
         IntPtr h=GetForegroundWindow();
         if(h==IntPtr.Zero || h==GetDesktopWindow()) return false;
         Rect r;
         var info=new Monitor{Size=Marshal.SizeOf(typeof(Monitor))};
         if(!GetWindowRect(h,out r) || !GetMonitorInfo(MonitorFromWindow(h,2),ref info)) return true;
-        if(r.Left>info.Full.Left || r.Top>info.Full.Top || r.Right<info.Full.Right || r.Bottom<info.Full.Bottom) return false;
+
         var cls=new StringBuilder(64);
         GetClassName(h,cls,cls.Capacity);
-        return cls.ToString()!="Progman" && cls.ToString()!="WorkerW";
+        string name=cls.ToString();
+        taskbar=name=="Shell_TrayWnd" || name=="Shell_SecondaryTrayWnd";
+        return !taskbar && name!="Progman" && name!="WorkerW" && Covers(r,info.Full,IsZoomed(h),Style(h,-16));
     }
     // Passive mouse notifications only. No hooks, suppression or keyboard device.
     internal static bool WheelListen(IntPtr target) {
@@ -136,6 +147,7 @@ internal static class Native
         return 0;
     }
 }
+
 
 
 

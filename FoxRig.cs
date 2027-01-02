@@ -101,7 +101,11 @@ internal sealed partial class Cat {
         float gap=37-12*hunt;
         float gx=dx-(turn*(1-Math.Abs(f.vertical))+yaw*Math.Abs(f.vertical))*gap;
         float gy=dy+3-f.vertical*25;
-        float speedGoal=Math.Min(930,Length(gx,gy)*10);
+        // Constrain the resting point before integration, not the current pose.
+        // Projected pursuit still crosses corridors between touching monitors.
+        var goal=desk.Contain(new PointF(Position.X+gx*k,Position.Y+gy*k),k*.72f);
+        gx=(goal.X-Position.X)/k; gy=(goal.Y-Position.Y)/k;
+        float speedGoal=Math.Min(930+450*Sprint,Length(gx,gy)*10);
         float norm=Math.Max(1,Length(gx,gy));
         float rate=.078f;
         if(f.watch>0 || f.brake>.053f || (jumping && f.leap<.105f)){speedGoal=0;rate=.029f;}
@@ -110,21 +114,26 @@ internal sealed partial class Cat {
         vy=Approach(vy,k*gy/norm*speedGoal,dt,rate);
         PointF prev=Position;
         Position=new PointF(prev.X+dt*vx,prev.Y+dt*vy);
-        if(desk.Index(Point.Round(Position))<0)Position=desk.Contain(Position,k*.72f);
+        if(desk.Index(Point.Round(Position))<0){
+            // Stop only the outward velocity on overshoot at an exposed edge.
+            var fit=desk.Contain(Position,0);
+            float x=fit.X,y=fit.Y;
+            if(x!=Position.X || desk.Index(Point.Round(new PointF(x,prev.Y)))<0){x=prev.X;vx=0;}
+            if(y!=Position.Y || desk.Index(Point.Round(new PointF(prev.X,y)))<0){y=prev.Y;vy=0;}
+            Position=new PointF(x,y);
+            if(desk.Index(Point.Round(Position))<0)Position=desk.Contain(Position,k*.72f);
+        }
         float travel=Length(Position.X-prev.X,Position.Y-prev.Y)/k;
         float speed=travel/dt;
         Travel+=travel;
         f.pace=Approach(f.pace,speed,dt,.07f);
-        WindPose(f.pace,dt);
-        fast=f.pace>(fast?235:295);
-        gallop=Approach(gallop,fast && !jumping?1:0,dt,.085f);
-        trot=Approach(trot,!jumping?Smooth((f.pace-48)/53)*(1-gallop):0,dt,.062f);
+        float step=AdvanceStride(speed,travel,dt,jumping);
         run=Approach(run,jumping?0:Smooth(f.pace/42),dt,.048f);
         Rest=Approach(Rest,quiet>1.5f && f.pace<6 && !jumping?1:0,dt,.155f);
         wash=Approach(wash,quiet>.73f && quiet<1.17f && !jumping?1:0,dt,.1f);
         breath+=dt*(2.35f+run);SmokeTime+=dt*(1+.8*run+.65*lift-.68*Rest);
-        float stride=31+13*trot+52*gallop;
-        if(!jumping)f.cycle=(f.cycle+Math.Min(travel/stride,dt*(7.7f-3.85f*gallop)))%1;
+        float stride=strideLength;
+        if(!jumping)f.cycle=(f.cycle+step)%1;
         phase=f.cycle*6.2831853f;
         f.gather=gallop*Smooth(((float)Math.Cos(phase-.02f)+.2f)/1.2f);
         f.extend=gallop*Smooth(((float)Math.Cos(phase-2.85f)+.28f)/1.28f);
@@ -135,7 +144,7 @@ internal sealed partial class Cat {
         f.view=Approach(f.view,Math.Max(Math.Abs(f.vertical),1-Math.Abs(turn)),dt,.032f);
         f.sniff=Approach(f.sniff,quiet>.48f && quiet<1.12f && f.pace<24 && !waiting?1:0,dt,.09f);
         f.dive=Approach(f.dive,attack?Smooth((progress-.48f)*2.1f)*(1-Smooth((f.leap-f.flight-.1f)*10)):0,dt,.035f);
-        bounce=run*(.38f+.61f*trot)*(1-(float)Math.Cos(phase*2))+5.4f*f.air;
+        bounce=run*(.38f+.61f*trot)*(1-(float)Math.Cos(phase*2))+(5.4f+1.4f*Sprint)*f.air;
         f.pitch=2.55f*gallop*(float)Math.Sin(phase-.15f)+coil*1.6f;
         Spring(ref f.nod,ref f.nodV,.66f*bounce+.48f*run*(float)Math.Sin(phase)-f.pitch*.4f,29,.77f,dt);
         Spring(ref f.balance,ref f.tailV,Limit((turn-face)*4+vy/k*.011f+lift*5,7),17,.72f,dt);
@@ -147,11 +156,12 @@ internal sealed partial class Cat {
     void FoxFeet(Motion m,float k,float stride,float speed,bool jumping){
         var f=brush;
         // Order RH, RF, LH, LF. Opposite pairs share phase in the trot.
-        float duty=.66f-.22f*trot-.47f*gallop;
+        float duty=supportPart;
         for(int i=0;i<4;i++){
             bool fore=(i&1)!=0;
             float offset=(i>=2?.5f:0)+(fore?.25f+.25f*trot:0);
             float landingPhase=(fore?.585f:0)+(i>=2?.057f:0);
+
             offset+=(landingPhase-offset)*gallop;
             float u=(f.cycle+2-offset)%1;
             float fly=Math.Max(0,(u-duty)/(1-duty));
@@ -167,7 +177,8 @@ internal sealed partial class Cat {
                 y=fore?-lift*4:-lift*8;
             }
             float root=(fore?11:-11)+(i>=2?1.25f:-1.25f);
-            bool ground=(!jumping || (progress>=1 && (fore || f.leap>.16f+f.flight))) && u<duty && f.air<.2f && speed>9 && Math.Abs(turn)>.91f &&
+            if(u>=duty || jumping)liftedEarly[i]=false;
+            bool ground=!liftedEarly[i] && (!jumping || (progress>=1 && (fore || f.leap>.16f+f.flight))) && u<duty && f.air<.2f && speed>9 && Math.Abs(turn)>.91f &&
                 Math.Abs(f.vertical)<.3f && startle+stretch+wash+Math.Abs(scrollPose)+hunt+Rest<.1f &&
                 (!fore || leftPaw+rightPaw<.1f);
             if(ground){
@@ -176,14 +187,35 @@ internal sealed partial class Cat {
                     m.Fox.Contact(f.anchor[i],(float)(Math.Atan2(vy,vx)*180/Math.PI)+90,k);
                     f.tracks++;
                 }
-                x=Limit((f.anchor[i].X-Position.X)*face/k-root,12);
-                y=Limit((f.anchor[i].Y-Position.Y)/k-12-(i>=2?.65f:-.65f),4);
+                x=(f.anchor[i].X-Position.X)*face/k-root;
+                y=(f.anchor[i].Y-Position.Y)/k-12-(i>=2?.65f:-.65f);
+                if(Math.Abs(x)>13 || Math.Abs(y)>4){liftedEarly[i]=true;ground=false;x=Limit(x,13);y=Limit(y,4);}
             }
             f.support[i]=ground;f.feet[i]=new PointF(x,y);
         }
     }
 }
 internal sealed partial class Cat {
+    // At a projected reversal the tangent can vanish. GDI+ widening a
+    // cubic can then emit a remote miter even with round endpoint caps.
+    // Sweep short independent capsules only where the tangent reverses.
+    static void FoxStroke(Graphics g,Color color,float width,float x,float y,float a,float b,float c,float d,float u,float v){
+        float dx=u-x,dy=v-y;
+        if((a-x)*dx+(b-y)*dy>0 && (c-a)*dx+(d-b)*dy>0 && (u-c)*dx+(v-d)*dy>0){
+            Curve(g,color,width,x,y,a,b,c,d,u,v);return;
+        }
+        using(var pen=new Pen(color,width)){
+            pen.StartCap=pen.EndCap=System.Drawing.Drawing2D.LineCap.Round;
+            float px=x,py=y;
+            for(int j=1;j<=8;j++){
+                float t=j*.125f,s=1-t;
+                float nx=s*s*s*x+3*s*s*t*a+3*s*t*t*c+t*t*t*u;
+                float ny=s*s*s*y+3*s*s*t*b+3*s*t*t*d+t*t*t*v;
+                if(nx!=px || ny!=py)g.DrawLine(pen,px,py,nx,ny);
+                px=nx;py=ny;
+            }
+        }
+    }
     void FoxPose(Graphics g){
         var f=brush;
         g.TranslateTransform(0,coil*3-lift*13+2.7f*hunt);
@@ -222,11 +254,11 @@ internal sealed partial class Cat {
                 float tx=rx+side*offset+j*(1.3f+lift);
                 float ty=ry+10+dir*z*offset+brush.feet[i].Y*.45f-fold*(fore?2:5);
                 float joint=rx+j*2+side*(fore?-3:3);
-                Curve(g,C(fore?Ginger:Chestnut),5.2f,rx,ry,joint,ry+5,tx-j,ty-4,tx,ty);
+                FoxStroke(g,C(fore?Ginger:Chestnut),5.2f,rx,ry,joint,ry+5,tx-j,ty-4,tx,ty);
                 Oval(g,Cream,tx-2.7f,ty-1.6f,5.4f,3.8f);
             }
             if(pass==0){
-                Curve(g,C(Ginger),16,px,py,px,py-4,sx,sy-4,sx,sy);
+                FoxStroke(g,C(Ginger),16,px,py,px,py-4,sx,sy-4,sx,sy);
                 if(away){
                     for(int i=-1;i<=1;i+=2)FeltEar(g,hx+i*6,hy-5+2*tuck,i,false);
                     Oval(g,Ginger,hx-10,hy-8,20,16);
@@ -241,6 +273,11 @@ internal sealed partial class Cat {
         }
     }
 }
+
+
+
+
+
 
 
 

@@ -141,9 +141,9 @@ internal sealed partial class Cat {
         float bend=(fore?-1:1)*Math.Min(5.5f,(float)Math.Sqrt(Math.Max(0,bone*bone-.25f*d*d)));
         float kx=(root+heel)*.5f+dy*bend/d,ky=(height+hy)*.5f-dx*bend/d;
         Color fur=C(near?Ginger:Chestnut),sock=C(near?0x884022:0x63321e);
-        Curve(g,fur,fore?6:8,root,height,root,height+2,kx,ky-1,kx,ky);
-        Curve(g,fur,5,kx,ky,kx,ky+1,heel,hy-2,heel,hy);
-        Curve(g,sock,4.4f,heel,hy,heel,hy+1,toe-1,y-1,toe,y);
+        FoxStroke(g,fur,fore?6:8,root,height,root,height+2,kx,ky-1,kx,ky);
+        FoxStroke(g,fur,5,kx,ky,kx,ky+1,heel,hy-2,heel,hy);
+        FoxStroke(g,sock,4.4f,heel,hy,heel,hy+1,toe-1,y-1,toe,y);
         Oval(g,near?Cream:0xe9c5a6,toe-2.1f,y-1.95f,6.6f,4.2f);
     }
     void Vixen(Graphics g,float fold=0) {
@@ -338,6 +338,7 @@ internal sealed partial class Cat {
         g.Restore(saved);
     }
 }
+
 
 
 

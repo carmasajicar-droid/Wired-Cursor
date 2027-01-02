@@ -44,7 +44,7 @@ internal sealed partial class Cat
     // Track only the current filtered bearing and a short reversal count.
     float inputX,inputY,axisX,axisY,legTravel,sinceTurn,lockout,still;
     int reversals;
-    bool armed=true,fast,vertical;
+    bool armed=true,vertical;
     internal float gallop,hunt;
     internal bool descending,attack;
     internal int Pounces;
@@ -217,8 +217,8 @@ internal sealed partial class Cat
         float cap=Math.Min(1,12500*s/Math.Max(1,Length(ax,ay)));
         vx+=ax*cap*dt;vy+=ay*cap*dt;
         float speed=Length(vx,vy)/s;
-        WindPose(speed,dt);
-        if(speed>1350) {vx*=1350/speed;vy*=1350/speed;}
+
+        float limit=1350+Sprint*260;if(speed>limit){vx*=limit/speed;vy*=limit/speed;}
         PointF prev=Position;
         Position=new PointF(prev.X+vx*dt,prev.Y+vy*dt);
         if(desktop.Index(Point.Round(Position))<0) Position=desktop.Contain(Position,s*.72f);
@@ -226,9 +226,8 @@ internal sealed partial class Cat
         float travel=Length(mx,my);
         Travel+=travel;
         accel=Approach(accel,Limit(((vx-oldVx)*face+(vy-oldVy)*.35f)/(dt*s*4200),1),dt,.06f);
-        fast=!chase && hold<=0 && Math.Abs(vx)>s*(fast?156:245);
-        gallop=Approach(gallop,fast?1:0,dt,.068f);
-        run=Approach(run,chase || hold>0?0:Math.Min(1,speed/210),dt,.068f);
+        float cadence=AdvanceStride(speed,travel,dt,chase || hold>0);
+        run=Approach(run,chase || hold>0?0:Smooth(speed/112),dt,.068f);
         lean=Approach(lean,Limit(vy/(460*s),1),dt,.08f);
         gaze=Approach(gaze,Limit((float)Math.Atan2((tip.Y-Position.Y)/s+12,Math.Max(12,Math.Abs(dx)-15)),.68f),dt,.075f);
         earClock-=dt;
@@ -239,12 +238,12 @@ internal sealed partial class Cat
         SmokeTime+=dt*(1+.8*run+.65*lift-.68*Rest);
         breath+=dt*(2.7f+1.6f*run);
 
-        float cadence=chase?0:Math.Min(6.7f*dt,travel/(22+14*run+16*gallop+5*trot));
+
         strideCycle=(strideCycle+cadence)%1;
         phase=strideCycle*6.2831853f;
         Spring(ref nod,ref nodVelocity,Limit((bounce-1)*run+.48f*accel,1.5f),24,.82f,dt);
         fluid=Liquid?Limit(1.7f*accel+run*1.6f*(float)Math.Sin(phase),2.6f):0;
-        Spring(ref bounce,ref verticalSpeed,run*(1-(float)Math.Cos(phase*2))*1.3f+.35f*(float)Math.Sin(breath),39,.77f,dt);
+        Spring(ref bounce,ref verticalSpeed,run*(1-(float)Math.Cos(phase*2))*(.62f+.55f*trot+.92f*gallop+.4f*Sprint*gallop)+.35f*(float)Math.Sin(breath),39,.77f,dt);
         for(int i=0;i<tail.Length;i++) {
             float goal=i==0?accel*4+wiggle*3+ear*1.6f+lean*3:tail[i-1];
             Spring(ref tail[i],ref tailVelocity[i],goal,23-i*2,.68f,dt);
@@ -254,19 +253,20 @@ internal sealed partial class Cat
     // Local offsets cancel the actual world displacement during stance.
     // In swing the paw passes over the floor and anticipates the landing.
     float FootCycle(int i) {
-        float walk=((i==0 || i==3)?0:.5f)+(i%2==1?.09f:0);
+        float walk=((i==0 || i==3)?0:.5f)+(i%2==1?(.21f-.19f*(trot+gallop)):0);
 
         float bound=(i%2==1?.47f:0)+(i>=2?.105f:0);
         return (strideCycle+walk+(bound-walk)*gallop)%1;
     }
     void Plant(float speed,float dt,float scale) {
-        float support=.63f-.18f*run-.17f*gallop;
+        float support=supportPart;
         for(int i=0;i<4;i++) {
             float t=FootCycle(i);
             float dir=turn<0?-1:1;
             var p=feet[i];
             bool track=clock<0 && Math.Abs(turn)>.96f && speed>2 && Rest==0 && stretch==0 && wash==0 && bat==0;
-            bool plant=track && t<support && Length(p.X,p.Y)<10;
+            if(t>=support || !track)liftedEarly[i]=false;
+            bool plant=track && t<support && !liftedEarly[i];
             if(plant) {
                 float hip=(i%2==1?Fore:Rear)+(i>=2?3:-3);
                 float rise=1-.1f*stalk;
@@ -277,15 +277,21 @@ internal sealed partial class Cat
                 } else {
                     p.X=(contacts[i].X-Position.X)*dir/scale-hip;
                     p.Y=((contacts[i].Y-Position.Y)/scale-1.2f*stalk)/rise-Ground;
+                    float travelLimit=Length(p.X,p.Y);
+                    if(travelLimit>11){
+                        float ratio=11/travelLimit;
+                        feet[i]=new PointF(p.X*ratio,p.Y*ratio);
+                        liftedEarly[i]=true;stance[i]=false;continue;
+                    }
                     float ex=Position.X+(hip+p.X)*dir*scale-contacts[i].X;
                     float ey=Position.Y+(1.2f*stalk+(Ground+p.Y)*rise)*scale-contacts[i].Y;
                     Slip=Math.Max(Slip,Length(ex,ey));Holds++;
                 }
             } else if(track && t>=support) {
                 float u=(t-support)/(1-support);
-                float lead=Smooth(u)*Math.Min(7,3+speed*.02f);
-                p.X=Approach(p.X,dir*vx/Math.Max(1,Length(vx,vy))*lead,dt,.024f);
-                p.Y=Approach(p.Y,vy/Math.Max(1,Length(vx,vy))*lead,dt,.024f);
+                float lead=(2*Smooth(u)-1)*support*strideLength*.5f;
+                p.X=Approach(p.X,dir*vx/Math.Max(1,Length(vx,vy))*lead,dt,.012f);
+                p.Y=Approach(p.Y,vy/Math.Max(1,Length(vx,vy))*lead,dt,.012f);
             } else {
                 p.X=Approach(p.X,0,dt,.055f);p.Y=Approach(p.Y,0,dt,.055f);
             }
@@ -293,14 +299,16 @@ internal sealed partial class Cat
         }
     }
     PointF Paw(int i) {
-        float support=.63f-.18f*run-.17f*gallop;
+        float support=supportPart;
         float t=FootCycle(i);
-        float lift=t<support?0:(float)Math.Sin(Math.PI*(t-support)/(1-support))*run*4;
+        float lift=t<support?0:(float)Math.Sin(Math.PI*(t-support)/(1-support))*run*(3+brisk+trot);
         float swing=Smooth((t-support)/(1-support));
         float bend=(float)Math.Sin(swing*Math.PI);
         float reach=(i%2==1?1:-1)*gallop*10*bend;
         return new PointF(feet[i].X+reach,feet[i].Y-lift-5*bend*gallop);
     }
 }
+
+
 
 

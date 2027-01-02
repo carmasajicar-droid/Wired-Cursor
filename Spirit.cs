@@ -121,44 +121,47 @@ internal sealed partial class SmokeArt
     }
     void Evolve(Cat cat,float dt) {
         var v=vapor;
-        float t=(float)(v.time%128),energy=v.energy,twist=cat.Twist;
+        float t=(float)(v.time),energy=v.energy,twist=cat.Twist;
         float disperse=Sat(energy*.91f+cat.Jump*.23f);
         float flow=dt*(.72f+.47f*energy);
-        float decay=(float)Math.Exp(-dt*(6.8f-3.1f*disperse));
-        float mix=1-(float)Math.Exp(-dt*19);
+        float decay=(float)Math.Exp(-dt*(6.1f-1.6f*disperse));
+        float mix=1-(float)Math.Exp(-dt*24);
         // Soften the emitter; narrow features retain a dense centre.
         for(int i=2*W;i<W*(H-2);i++)
             v.emitter[i]=(Alpha(i)*4+Alpha(i-2)+Alpha(i+2)+Alpha(i-W*2)+Alpha(i+W*2))/2040f;
         for(int y=3;y<H-3;y++) for(int x=3;x<W-3;x++) {
             int i=y*W+x;
             float u=(x-X)*.028f,w=(y-Y)*.036f;
-            float a=Noise(u+t,w+.4f*u),b=Noise(w-t,u-.48f*w+31);
-            float q=u+.85f*b+.5f*twist*a,r=w+.93f*a;
-            float curl=Noise(q*1.65f,r*1.3f+t);
-            float billow=Noise(2.4f*r-t,2.1f*q+curl);
+            float a=Noise(u+t*.42f,w+.4f*u),b=Noise(w+t*.51f,u-.48f*w+31);
+            float q=u+.52f*b+.28f*twist*a,r=w+.48f*a;
+            float curl=Noise(q*1.65f,r*1.3f+t*.82f);
+            float billow=Noise(2.1f*r+t*.94f,2.1f*q+.42f*curl);
             float swirl=27+68*disperse;
             // Advect old smoke independently of the cat, with counter-rotating
             // eddies and a slight upward drift. Nothing is spawned offscreen.
-            float ox=x+flow*(v.windX*230+(b+.45f*curl)*swirl);
-            float oy=y+flow*(v.windY*160+24+cat.Jump*30-(a+.43f*billow)*swirl);
+            float ox=x+flow*(v.windX*124+(b+.45f*curl)*swirl);
+            float oy=y+flow*(v.windY*92+24+cat.Jump*30-(a+.43f*billow)*swirl);
             float old=Sample(v.previous,ox,oy)*decay;
             float raw=v.emitter[i];
-            float warp=2+disperse*11;
-            float warped=Sample(v.emitter,x+warp*(a+curl*.55f),y+warp*(b+billow*.5f));
-            float ridge=1/(1+18*(curl+.44f*billow)*(curl+.44f*billow));
-            float coherent=.71f-.47f*disperse;
-            float core=raw*coherent+warped*(1-coherent);
-            float born=core*(.7f+.35f*ridge+.22f*billow);
+            // Two moving cloud layers share the pose as a source of vapour.
+            // Only accumulated optical depth contributes to the visible image.
+            float warp=4+disperse*4;
+            float near=Sample(v.emitter,x+warp*(a+.42f*curl),y+warp*(b+.4f*billow));
+            float far=Sample(v.emitter,x-5*b,y+4-4*a);
+            float cloud=Soft(.52f+.44f*curl+.27f*billow+.15f*a);
+            float born=(.44f*raw+.36f*near+.20f*far)*(.60f+.39f*cloud);
+            // Double the decay rate only for detached vapour. Keep fresh emission intact.
+            float support=Soft(2*raw+.7f*near+.3f*far);
+            old*=decay+(1-decay)*support;
             float density=old+born*mix*(1-old);
             float fade=Sat(Math.Min(Math.Min(x,W-1-x),Math.Min(y,H-1-y))/18f);
             v.next[i]=density*fade;
-            float ribbon=1/(1+84*(curl+.22f*a)*(curl+.22f*a));
-            float filament=1/(1+115*(billow-.35f*b)*(billow-.35f*b));
-            float opacity=Sat(density*(1.19f*ribbon+.86f*filament+.22f*ridge+.055f))*fade*.84f;
-
-            float rim=Sat(1-(Alpha(i-3)+Alpha(i+3)+Alpha(i-3*W)+Alpha(i+3*W))/1020f);
-            int tone=(int)(17+48*ridge+18*a+51*rim+33*(1-density));
-            tone=Math.Max(13,Math.Min(170,tone));
+            float depth=density*(.77f+.32f*cloud);
+            float opacity=fade*.91f*(1-(1-depth)*(1-depth));
+            // Broad upper highlights, with shadows under overlapping billows.
+            float shade=Sample(v.previous,x-4,y-8);
+            int tone=(int)(99+52*curl+29*billow+17*b+47*(density-shade)+24*(1-density));
+            tone=Math.Max(65,Math.Min(174,tone));
             if((source[i]&255)>104) {tone=204;opacity=.93f;}
             int alpha=(int)(opacity*244);
             if(x==X && y==Y-10)Center=alpha;
@@ -166,6 +169,8 @@ internal sealed partial class SmokeArt
         }
     }
 }
+
+
 
 
 

@@ -10,7 +10,7 @@ internal sealed class Motion
     public PointF Centre;
     public float Scale;
     public bool Active;
-    internal bool Busy,Spirit,Ink,Black;
+    internal bool DotOnly,Busy,Spirit,Ink,Black,White;
     internal Laser Spot=new Laser();
     internal float Scatter,MountScale;
     // Rising edges are consumed once per visual frame. A raw press that
@@ -26,7 +26,7 @@ internal sealed class Motion
     internal float CatFactor=1;
     internal void Skin(Settings settings,Desktop desk,float dt) {
         MountScale=desk.ScaleAt(0,settings.Height);
-        Spot=settings.Spot;Fire=settings.Fire;Spirit=settings.Spirit;Ink=settings.Ink;Black=settings.Black;
+        DotOnly=settings.Laser && settings.DotOnly;Spot=settings.Spot;Fire=settings.Fire;Spirit=settings.Spirit;Ink=settings.Ink;Black=settings.Black;White=settings.White;
         float target=settings.CatPercent/100f;
         CatFactor=Cat==null && Fox==null?target:Ease(CatFactor,target,Clamp(dt,.001f,.04f),.085f);
         Active|=(settings.Laser || settings.Fox) && CatFactor!=target;
@@ -42,12 +42,14 @@ internal sealed class Motion
         int buttons=edges;edges=0;
         if(!laser) {Cat=null;return;}
         if(Cat==null) Cat=new Cat();
-        bool isFox=Fire!=0 || (!Black&&!Ink&&!Spirit);
+        bool isFox=Fire!=0 || (!White&&!Black&&!Ink&&!Spirit);
         if(Cat.Vulpine!=isFox)Cat=new Cat{Position=Cat.Position,Vulpine=isFox};
         Cat.Liquid=Ink;
         Cat.React(buttons);
         dt=Clamp(dt,.001f,.04f);
+        Cat.SampleDash(this,dt);
         Active|=isFox?Cat.FoxStep(this,desktop,dt):Cat.Step(this,desktop,dt);
+        Cat.TrackSleep(this,buttons!=0 || held!=0);
     }
     bool started;
     static float Clamp(float x,float min,float max) {return Math.Max(min,Math.Min(max,x));}
@@ -103,5 +105,7 @@ internal sealed class Motion
                side!=target || Scale!=requested || offsetX!=wantX || offsetY!=wantY;
     }
 }
+
+
 
 

@@ -230,7 +230,10 @@ static class Studio {
                 delta=Math.Max(delta,Math.Max(Math.Abs(p.R-bg.R),Math.Abs(p.G-bg.G)));
             }
             if(delta==0) {clear++;if(++gap==8)voids++;}else gap=0;
-            if(delta>=12) {lit++;if(++bright==6)clouds++;}else bright=0;
+            // Keep the 0.3.17 contrast criterion (12 at peak alpha 96)
+            // after the 75% reduction in beam power. Gap detection stays exact.
+            const int minDelta=12*24/96;
+            if(delta>=minDelta) {lit++;if(++bright==6)clouds++;}else bright=0;
         }
         return new[]{clear,lit,voids,clouds};
     }
@@ -337,7 +340,7 @@ static class Studio {
                     if(copy.SkinId!=settings.SkinId)return 25;
                 }
                 Point tip=Trail(Math.Min(i,570));
-                if(portrait)tip=new Point(1090-(int)Math.Min(260,i*4.5)+Math.Max(0,Math.Min(230,(i-192)*6)),930);
+                if(portrait)tip=new Point(1090-(int)Math.Min(260,i*4.5)+Math.Max(0,Math.Min(230,(i-192)*14)),930);
                 if(foxDemo && i>=632)tip.X-=Math.Min(182,(i-632)*7);
                 if(angles) {
                     if(i==90)m=new Motion();
@@ -372,7 +375,7 @@ static class Studio {
                     if(angles && c.toward>.38f && Math.Abs(c.frontSide)>.3f) {
                         if(c.frontSide<0)leftViews++;else rightViews++;
                     }
-                    if(i<65 && c.Holds>0) walk++;
+                    if(i<65 && (settings.Fox?c.brush.tracks>0:c.Holds>0)) walk++;
                     if(c.gallop>.65f)run++;
                     if(c.lift>.6f) {if(c.attack)attack++;else if(c.descending)down++;else up++;}
                     if(c.hunt>.7f)hunt++;
@@ -409,4 +412,7 @@ static class Studio {
         return walk>0 && run>0 && up>0 && down>0 && hunt>0 && attack>0 && pounces==1 && prints>0?0:29;
     }
 }
+
+
+
 
